@@ -10,7 +10,7 @@ build/
 dist/
 *.manifest
 
-# Beerus working data (never commit certificates, reports, or image build
+# Fenrir working data (never commit certificates, reports, or image build
 # outputs — certificates carry client drive serials and are business
 # records, not repo content)
 *.log
@@ -25,7 +25,7 @@ images/
 # the staged package and marker are recreated by stage_image.py at
 # every build, and live-build's working files are its own)
 image/config/includes.chroot/opt/
-image/config/includes.chroot/etc/beerus/live-image.json
+image/config/includes.chroot/etc/fenrir/live-image.json
 image/.build/
 image/binary/
 image/cache/

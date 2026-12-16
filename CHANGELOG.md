@@ -2,6 +2,46 @@
 
 All notable changes to BEERUS.EXE are recorded here.
 
+## [0.7.0] — 2026-12-15
+
+**The rename release: BEERUS.EXE becomes Fenrir.** The product
+was renamed on the owner's ruling (2026-12-14), and the rename
+is total — name, code, and dress change together. No gate,
+engine, method, or verification change; the executor still
+ships disarmed and the Live Boot image is still unbuilt.
+
+- **Name and identity.** The product is **Fenrir** — the great
+  wolf of Norse myth — in place of the old name. The README's
+  identity passage is rewritten in Fenrir's own framing, and
+  every user-visible string, window title, and document stamp
+  carries the new name.
+- **Code identity.** The packages are `fenrir` and
+  `fenrir_portable`; the executable is `Fenrir.exe` (PyInstaller
+  spec and Windows version resource included); the Live Boot
+  image's service, hook, launcher, and package-list names
+  follow. `FenrirError` replaces the old exception name.
+- **Palette.** Iron grey, chain steel, and blood red replace
+  the violet-black / violet / gold set in both faces (portable
+  and boot UI), pinned constant-for-constant as before, with
+  every text pairing still proven ≥ 4.5:1 by the palette tests.
+- **The boot-key label changes — with a bridge.** New images
+  are stamped `FENRIR_KEY`. Keys stamped before the rename
+  carry `BEERUS_KEY` and are still recognized as protected
+  boot media: the label check accepts both, so no existing key
+  loses its self-protection at the rename. This supersedes the
+  "internal markers are unchanged by design" note in the
+  v0.6.0 entry below — the marker changed, and the old one is
+  honored on purpose.
+- **The arming variable changes — with the same bridge.**
+  `FENRIR_REAL_WIPE_ARMED` is the arming variable now;
+  `BEERUS_REAL_WIPE_ARMED` is still honored, so a deployment
+  armed under the old name does not silently disarm.
+- **Documents.** Certificates of destruction, failure reports,
+  and wipe reports issued from this release are stamped
+  FENRIR.EXE, with `fenrir-{certificate|failure-report}-…`
+  filenames. Documents issued under the old name are clients'
+  historical records and stand as written.
+
 ## [0.6.4] — 2026-10-25
 
 Supply-chain patch release. No gate, engine, method, palette,

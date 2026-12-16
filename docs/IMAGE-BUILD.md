@@ -16,7 +16,7 @@ The step-by-step for turning this repository's image definition
 
 ## What you end up with
 
-A USB key that boots any machine straight into Beerus: the
+A USB key that boots any machine straight into Fenrir: the
 drive list, the consent gates, the wipe, the verification, and
 the certificate of destruction — with the machine's own system
 never started and no network needed at any point. The boot
@@ -30,7 +30,7 @@ the same flow in either presentation. The graphical packages
 package list for the boot UI alone; the text console needs
 none of them, and the fallback is always available. Job
 documents are written to memory inside the live system (never
-to the key) and Beerus reminds the operator to copy each one
+to the key) and Fenrir reminds the operator to copy each one
 off before shutdown.
 
 ## The build machine
@@ -52,8 +52,8 @@ off before shutdown.
 Clone this repository to the build machine and move into it:
 
 ```
-git clone https://github.com/TheRealJesusTheHacker/Beerus.exe.git
-cd Beerus.exe
+git clone https://github.com/TheRealJesusTheHacker/Fenrir.git
+cd Fenrir.exe
 ```
 
 ## Step 2 — Install the builder
@@ -87,17 +87,17 @@ sudo ./build.sh
 
 The script does three things, in order:
 
-1. **Stages** (`stage_image.py`): copies the `beerus` package
+1. **Stages** (`stage_image.py`): copies the `fenrir` package
    from your checkout into the image tree (fresh from source,
    every build) and generates the image marker —
-   `/etc/beerus/live-image.json` inside the image, carrying the
-   Beerus version, the volume label, and the job-document
+   `/etc/fenrir/live-image.json` inside the image, carrying the
+   Fenrir version, the volume label, and the job-document
    location. The running console refuses to arm the drive wiper
    unless this marker is present and valid.
 2. **Configures** (`lb config`): a Debian bookworm live system,
-   hybrid ISO image, volume label **`BEERUS_KEY`** — the exact
-   label `beerus.bootmedium` treats as "this disk is a key,
-   never a target" — booting with the hostname `beerus-key`.
+   hybrid ISO image, volume label **`FENRIR_KEY`** — the exact
+   label `fenrir.bootmedium` treats as "this disk is a key,
+   never a target" — booting with the hostname `fenrir-key`.
    The checked-in definition under `image/config/` supplies the
    package list, the files baked into the image (the boot
    service, the console launcher, the hostname), and a build
@@ -138,7 +138,7 @@ arrives exactly as built.
    lsblk --output NAME,LABEL /dev/sdX
    ```
 
-   One of its filesystems must report the label `BEERUS_KEY`.
+   One of its filesystems must report the label `FENRIR_KEY`.
 
 ## Step 6 — Verify the key (first boot)
 
@@ -146,7 +146,7 @@ Boot a test machine from the key and work through this
 checklist. **Every line must hold before the key is used on a
 job.**
 
-1. The machine boots from the key straight into Beerus — no
+1. The machine boots from the key straight into Fenrir — no
    login prompt on the first console, no host system starting.
    On a machine with working graphics, the graphical session
    starts: the boot UI opens on the welcome page. The drive
@@ -155,31 +155,31 @@ job.**
    either presentation).
 2. The console lists the machine's drives. **The key itself
    appears marked "cannot be wiped," with the reason that it
-   is the drive Beerus booted from.**
+   is the drive Fenrir booted from.**
 3. **The unmounted-partition proof:** switch to a spare console
    (Ctrl+Alt+F2, and log in as the live user `user`, password
    `live` — the Debian live system's standard default; the
-   Beerus console itself asks for no password), run `lsblk`, and
+   Fenrir console itself asks for no password), run `lsblk`, and
    confirm that no partition of the key is mounted at `/`,
-   `/boot`, or `/efi` — then confirm at the Beerus console that
+   `/boot`, or `/efi` — then confirm at the Fenrir console that
    the key is *still* marked as the boot drive. This is the
    image-level protection working: the key is recognised by its
    baked-in label, not by mounts.
-4. The marker is in place: `cat /etc/beerus/live-image.json`
-   shows the Beerus live image marker, with the version you
+4. The marker is in place: `cat /etc/fenrir/live-image.json`
+   shows the Fenrir live image marker, with the version you
    built.
 5. **A full sacrificial job:** attach a throwaway drive, run the
    whole flow — choose it, type its serial, acknowledge the
    scope, type the final phrase — and let the wipe and
    verification finish. The certificate (or, if you arranged a
    failing setup, the failure report) is written under
-   `/var/log/beerus/certificates`.
+   `/var/log/fenrir/certificates`.
 6. **Copy the document off, then reboot.** Before shutdown,
    copy the job document to somewhere that survives (another
    USB device, or `scp` from the spare console if the machine
    has a network cable in for the test). After the reboot,
    confirm the document is *gone* from
-   `/var/log/beerus/certificates` — documents live in memory
+   `/var/log/fenrir/certificates` — documents live in memory
    only, by design.
 7. **No network:** unplug any network cable and repeat the
    sacrificial job. Nothing about the flow may need the network.
@@ -196,10 +196,10 @@ job.**
 | Symptom | First checks |
 |---|---|
 | `lb` not found | Step 2 — install `live-build` from Debian. |
-| Build stops in the Beerus hook | Staging did not run or did not complete — build through `image/build.sh` from a full checkout; do not run `lb` by hand. |
-| Key boots to a login prompt, no console | On a spare console: `systemctl status beerus-live`. The service is enabled by the `multi-user.target.wants` link in the definition — if the link is missing, rebuild from a clean checkout after `python3 image/check_definition.py` passes. |
+| Build stops in the Fenrir hook | Staging did not run or did not complete — build through `image/build.sh` from a full checkout; do not run `lb` by hand. |
+| Key boots to a login prompt, no console | On a spare console: `systemctl status fenrir-live`. The service is enabled by the `multi-user.target.wants` link in the definition — if the link is missing, rebuild from a clean checkout after `python3 image/check_definition.py` passes. |
 | Console starts but refuses to arm | The console prints the reason. Off the key it always refuses (that is the design). On the key, check the marker (Step 6, line 4) and that the console is the root session the service starts. |
-| The key is offered as a wipe target | **Stop. Do not use the key.** Check the label (Step 5, line 4): a key without the `BEERUS_KEY` label was not written raw from this image. Re-write it with Step 5 exactly, and report the failure before any job use. |
+| The key is offered as a wipe target | **Stop. Do not use the key.** Check the label (Step 5, line 4): a key without the `FENRIR_KEY` label was not written raw from this image. Re-write it with Step 5 exactly, and report the failure before any job use. |
 
 ## Phase 5 owns the rest
 

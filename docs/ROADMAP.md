@@ -1,4 +1,4 @@
-# BEERUS.EXE — Build Roadmap
+# FENRIR.EXE — Build Roadmap
 
 The destruction chart. Phases run in order, and the order is the
 point: **the wipe engine and its consent gates are designed
@@ -25,9 +25,9 @@ not a later coat of paint.
 
 - **Drive inventory:** enumerate every attached drive with model,
   serial number, size, and interface — the identification the
-  consent gates stand on. A drive Beerus cannot identify is a
-  drive Beerus will not wipe.
-- **Boot-device self-exclusion:** the device Beerus booted from
+  consent gates stand on. A drive Fenrir cannot identify is a
+  drive Fenrir will not wipe.
+- **Boot-device self-exclusion:** the device Fenrir booted from
   is identified and permanently excluded from the target list —
   enforced in the engine, not just hidden in the UI.
 - **Consent-gate framework:** model + serial displayed
@@ -44,23 +44,23 @@ not a later coat of paint.
 
 **Status: COMPLETE — shipped in v0.2.0 (2026-10-20).**
 
-As built: `beerus/inventory.py` enumerates drives from `lsblk`
+As built: `fenrir/inventory.py` enumerates drives from `lsblk`
 (model, serial, size, interface, WWN) and marks the boot device
 from the mount tree; a drive whose model or serial is missing or
 a firmware placeholder is unidentifiable, and unidentifiable
-drives are refused at every layer. `beerus/methods.py` selects
+drives are refused at every layer. `fenrir/methods.py` selects
 per NIST 800-88 — NVMe Sanitize and ATA Secure Erase (Purge),
 four-pass overwrite for spinning disks (Clear); USB-attached and
 unclassifiable drives get a plain-language refusal in this
-version. `beerus/gates.py` is the consent framework: typed-serial
+version. `fenrir/gates.py` is the consent framework: typed-serial
 identity confirmation, full scope acknowledgment, and an exact
 `ERASE <serial>` final phrase, minting a single-use, expiring,
-HMAC-bound confirmation token. `beerus/engine.py` re-enumerates
+HMAC-bound confirmation token. `fenrir/engine.py` re-enumerates
 and re-verifies the target's identity (model, serial, size,
 interface, WWN — deliberately *not* the device path, so
 re-lettering changes nothing) before the token is consumed; the
 executor is unreachable before every check passes.
-`beerus/executor.py` is the single destructive seam: a
+`fenrir/executor.py` is the single destructive seam: a
 file-backed executor that only ever writes to regular files, and
 the real-drive executor, which ships **disarmed** (constructor
 flag *and* environment variable, checked before anything runs)
@@ -91,7 +91,7 @@ Sacrificial-drive validation on real hardware remains Phase 5.
 
 **Status: COMPLETE — shipped in v0.3.0 (2026-10-20).**
 
-As built: `beerus/verify.py` verifies per method. Overwrite
+As built: `fenrir/verify.py` verifies per method. Overwrite
 (Clear) plans are read back across the full surface and checked
 byte-for-byte against the plan's final pass; a plan ending in a
 random pass cannot be byte-verified and is honestly reported
@@ -113,7 +113,7 @@ hand-built result does not verify. When a verifier is wired
 into the engine, verification runs after the wipe completes
 and rides on the wipe result; a verification error attaches a
 NOT VERIFIED result rather than failing the run.
-`beerus/certificate.py` builds the job record from the drive,
+`fenrir/certificate.py` builds the job record from the drive,
 the wipe result, and the operator, and refuses — at record
 build, at document issue, and again in the renderers — any
 record whose verification is unsigned, edited, or bound to a
@@ -142,18 +142,18 @@ read-only and trusts the drive path exactly as the executor
 does; hardware truth for all of this is Phase 5's
 sacrificial-drive validation.
 
-## Phase 2.5 — Beerus Portable: the app edition + file modes
+## Phase 2.5 — Fenrir Portable: the app edition + file modes
 
-Owner direction (2026-10-20): Beerus has TWO forms. The live
+Owner direction (2026-10-20): Fenrir has TWO forms. The live
 USB stays; alongside it, a portable app edition runs the same
 engine on an already-booted Windows machine, and the tool wipes
 files, folders, and free space as well as whole drives.
 
 **As built (v0.4.0):**
 
-- **`beerus_portable` — the app.** A PySide6 window over the
+- **`fenrir_portable` — the app.** A PySide6 window over the
   existing engine: no forked wipe logic, no second gate. The
-  Windows inventory seam (`beerus_portable.windows_inventory`)
+  Windows inventory seam (`fenrir_portable.windows_inventory`)
   reads drives through read-only PowerShell queries and
   translates them into the engine's own `Drive` records.
 - **Live-system refusal rules.** The drive Windows runs from and
@@ -167,7 +167,7 @@ files, folders, and free space as well as whole drives.
   gate pages are shared: scope statement → acknowledgment →
   exact typed phrase → execution — with drive mode's
   typed-serial step in front where a drive is the target.
-- **`beerus.filewipe` — the file-level engine.** Scope is built
+- **`fenrir.filewipe` — the file-level engine.** Scope is built
   before consent (folders walked at build time; count and
   bytes announced; links recorded, never followed; protected
   OS locations refused plainly). Execution overwrites each
@@ -190,15 +190,15 @@ files, folders, and free space as well as whole drives.
   journals) are designed text at mode selection, in the scope
   statement, and in the report — pinned by tests.
 - **Packaging + release.** One-folder PyInstaller build
-  (`packaging/Beerus.spec`), tag-gated Windows workflow: full
+  (`packaging/Fenrir.spec`), tag-gated Windows workflow: full
   suite offscreen, staged-app launch smoke test,
-  `BeerusPortable.zip` + `SHA256SUMS.txt`. The shipped
+  `FenrirPortable.zip` + `SHA256SUMS.txt`. The shipped
   whole-drive executor stays disarmed by both factors; the
   file engines write only what their consent tokens
   authorize.
 - The boot line gains this engine capability too: when the
   Phase 4 boot UI is built, file/folder and free-space modes
-  are available to it from `beerus.filewipe` — no second
+  are available to it from `fenrir.filewipe` — no second
   implementation.
 
 **Status: COMPLETE (v0.4.0).**
@@ -210,7 +210,7 @@ files, folders, and free space as well as whole drives.
   configuration, and boot behavior — so the key is reproducible
   from source.
 - **Boot straight into the tool:** the machine boots from USB
-  directly into Beerus; the host system never starts, and no host
+  directly into Fenrir; the host system never starts, and no host
   drive is mounted or touched before the operator chooses a
   target.
 - **USB self-protection at the image level:** the boot device is
@@ -221,15 +221,15 @@ files, folders, and free space as well as whole drives.
 
 As built: the definition lives under `image/`. `build.sh` is
 the build: it stages (`stage_image.py` — a fresh copy of the
-`beerus` package from the checkout, plus the image marker
+`fenrir` package from the checkout, plus the image marker
 generated from the package's own constants), configures a
 Debian bookworm live system as a hybrid ISO with the volume
-label `BEERUS_KEY`, and builds with live-build, checksumming
+label `FENRIR_KEY`, and builds with live-build, checksumming
 the result. `config/` carries the rest of the definition: the
 package list (the interpreter, `lsblk`, `hdparm`, `nvme-cli`,
 the live system, a small operator toolkit — nothing that opens
 a network service), the files baked into the image (hostname;
-the `beerus-live` systemd service; the console launcher), and
+the `fenrir-live` systemd service; the console launcher), and
 a build hook that fails the build if the staged package or the
 marker is missing, masks the ordinary first-console login, and
 keeps network services off. `docs/IMAGE-BUILD.md` is the full
@@ -241,14 +241,14 @@ build's volume label matching the protection code's label, the
 engine's tools in the package list, the service starting the
 launcher — and the test suite runs it.
 
-Boot flow: the `beerus-live` service owns tty1 and starts
-`beerus.live` — a terminal console over the *same*
+Boot flow: the `fenrir-live` service owns tty1 and starts
+`fenrir.live` — a terminal console over the *same*
 `GateAuthority`, `WipeEngine`, `WipeVerifier`, and certificate
 code as the portable app (no second gate implementation). It is
 also the boot-image entry point Phase 1 reserved: the only
 place the real-drive executor is armed, and only after the
 running system proves it is the live image (the build-time
-marker at `/etc/beerus/live-image.json` loads and validates —
+marker at `/etc/fenrir/live-image.json` loads and validates —
 including naming this image's own volume label) and the session
 is root. The proofs are demanded by the arming function itself,
 not trusted to its caller — anything else gets a plain-language
@@ -531,7 +531,7 @@ the segmenter's bare-terminator latch honours
 the unproven stamp on case arms, as the model
 always stated.
 
-Self-protection, the second layer (`beerus/bootmedium.py`):
+Self-protection, the second layer (`fenrir/bootmedium.py`):
 inventory now marks a disk as the boot device when any of its
 partitions carries the image's baked-in volume label — labels
 are read from `lsblk` with nothing mounted, which closes the
@@ -548,7 +548,7 @@ development VM (filesystem/chroot limits), so the first build,
 the first boot, and every hardware behavior above are Phase 5
 validation, and the docs say so wherever they describe them.
 The label layer trusts the label: a non-key drive deliberately
-labelled `BEERUS_KEY` would be over-protected (refused), never
+labelled `FENRIR_KEY` would be over-protected (refused), never
 under-protected — the safe direction, and the stated rule.
 Booting the image's contents through an exotic path that
 neither mounts a medium nor presents a labelled filesystem
@@ -556,7 +556,7 @@ neither mounts a medium nor presents a labelled filesystem
 flash procedure, which is a raw write of the built image; the
 mount-based first layer still applies wherever a medium mount
 exists. The Phase 4 boot UI is the remaining consumer: it
-plugs into `beerus.live`'s flows rather than replacing them.
+plugs into `fenrir.live`'s flows rather than replacing them.
 
 ## Phase 4 — The boot-environment UI
 
@@ -575,7 +575,7 @@ plugs into `beerus.live`'s flows rather than replacing them.
 
 As built:
 
-- **The UI over `beerus.live`'s flows** (`beerus.bootui`):
+- **The UI over `fenrir.live`'s flows** (`fenrir.bootui`):
   welcome (operator name, the memory-only documents warning),
   drive list (eligibility reasons on the greyed rows; the
   Start button can never light for an ineligible row), the
@@ -588,13 +588,13 @@ As built:
   refusal lands on a designed message page. A ~150 ms fade
   marks page changes — visual only, never blocking. The
   window refuses to close while a wipe runs.
-  `beerus.live.build_live_engine` remains the only arming
+  `fenrir.live.build_live_engine` remains the only arming
   site: the UI contains no arming code, constructs no
   executor, and shows the builder's refusal in a refusal
   window (exit 2); a machine with no graphical session at all
   exits 76.
 - **The fallback design, and how it stays honest:** the
-  launcher (`beerus-live`) tries the graphical session first
+  launcher (`fenrir-live`) tries the graphical session first
   and falls back to the text console inside the same service.
   The honesty mechanism is placement: the *launcher* states
   the fallback (two plain lines before the console starts);
@@ -604,9 +604,9 @@ As built:
   by construction — the page can only render inside a running
   graphical session. Exit codes are honored exactly: 0 clean,
   2 a final designed refusal, anything else the fallback.
-- **Beerus's own palette:** by the owner's namesake exception
-  for this tool (2026-10-20 — purple for Beerus "because it's
-  appropriate"), the boot UI is deep violet-black, Beerus
+- **Fenrir's own palette:** by the owner's exception
+  for this tool (2026-10-20 — purple "because it's
+  appropriate"), the boot UI is deep violet-black,
   violet, and destruction gold — not the fleet green/black —
   with the erase action in true danger red. Every text
   pairing is computed and pinned ≥ 4.5:1, and the constants
@@ -617,7 +617,7 @@ As built:
 - **Definition changes:** graphical-session packages in the
   package list (X core, framebuffer/VESA, libinput, `xinit`,
   PySide6 Qt, DejaVu Sans — the console needs none of them);
-  the new `beerus-ui` client; the build hook proves the staged
+  the new `fenrir-ui` client; the build hook proves the staged
   boot UI and the client; staging requires the boot UI
   package; and `check_definition.py` verifies the design
   semantically (startx client, status capture, both honored
@@ -643,8 +643,8 @@ As built:
   the bootable form's display name, "Destruct Key Pro" →
   **Live Boot**, across the boot UI, the console, the image
   definition's display strings, and present-tense docs.
-  Functional identity did not move: the `BEERUS_KEY` volume
-  label, the `beerus-key` hostname, the live-image marker, and
+  Functional identity did not move: the `FENRIR_KEY` volume
+  label, the `fenrir-key` hostname, the live-image marker, and
   the unit/file names are the key's self-protection, not its
   display name. Earlier phases' narrative keeps the name of
   its time.
@@ -689,10 +689,10 @@ As built:
 
 - **The Hellhound standard.** Warnings unmissable; consent
   deliberate and informed, given before anything runs; announced
-  scope equals actual scope; no silent actions, ever. Beerus is
+  scope equals actual scope; no silent actions, ever. Fenrir is
   judged on warning quality and consent design exactly the way
   Hellhound is.
-- **Authorized drives only.** Beerus wipes drives the operator
+- **Authorized drives only.** Fenrir wipes drives the operator
   owns or is authorized to decommission — client hardware under a
   Sentinel service engagement, or the operator's own.
 - **The boot key is never a target.** No phase, no setting, no
@@ -704,8 +704,8 @@ As built:
   errors, ever.
 - **Audit everything.** Build → audit → fix → re-audit, per
   Sentinel's standing rule across the fleet.
-- Brand: Beerus's own palette — deep violet-black, Beerus
-  violet, and destruction gold (the owner's namesake exception
-  for this tool, 2026-10-20; Beerus is the one exception to the
-  fleet's no-purple rule). Danger is the fleet red every
-  Sentinel tool shares.
+- Brand: Fenrir's own palette — iron grey, chain steel, and
+  blood red (the owner's call for this tool at the v0.7.0
+  rename, 2026-12-14; Fenrir wears its own colors, not the
+  fleet's). Danger is the blood red, spent only on the erase
+  action.
