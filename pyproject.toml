@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "beerus"
-version = "0.6.4"
-description = "BEERUS.EXE — Sentinel Safeguard LLC secure drive destruction (Live Boot)."
+name = "fenrir"
+version = "0.7.0"
+description = "FENRIR.EXE — Sentinel Safeguard LLC secure drive destruction (Live Boot)."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Proprietary" }
@@ -14,7 +14,7 @@ authors = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["beerus*"]
+include = ["fenrir*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
