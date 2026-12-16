@@ -1,4 +1,4 @@
-"""Render every main state of the Beerus boot UI for review.
+"""Render every main state of the Fenrir boot UI for review.
 
 Development/QA tool — not part of the shipped app. It builds
 BootWindow (and the startup refusal window) against a scripted
@@ -33,12 +33,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tests"))
 from PySide6.QtCore import QElapsedTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from beerus.engine import WipeEngine  # noqa: E402
-from beerus.executor import ExecutionReport, FileExecutor  # noqa: E402
-from beerus.gates import GateAuthority  # noqa: E402
-from beerus.progress import EventKind, ProgressEvent  # noqa: E402
-from beerus.verify import FileSurfaceReader, WipeVerifier, unverified_result  # noqa: E402
-from beerus.bootui.app import BootWindow, RefusalWindow  # noqa: E402
+from fenrir.engine import WipeEngine  # noqa: E402
+from fenrir.executor import ExecutionReport, FileExecutor  # noqa: E402
+from fenrir.gates import GateAuthority  # noqa: E402
+from fenrir.progress import EventKind, ProgressEvent  # noqa: E402
+from fenrir.verify import FileSurfaceReader, WipeVerifier, unverified_result  # noqa: E402
+from fenrir.bootui.app import BootWindow, RefusalWindow  # noqa: E402
 from conftest import (  # noqa: E402
     MIB,
     make_boot_drive,
@@ -155,7 +155,7 @@ def main(argv):
     out_dir.mkdir(parents=True, exist_ok=True)
     app = QApplication([])
 
-    root = Path(tempfile.mkdtemp(prefix="beerus-shots-"))
+    root = Path(tempfile.mkdtemp(prefix="fenrir-shots-"))
 
     # --- Window A: welcome, drive list, the three gate pages,
     #     and the wrong-serial message page.
@@ -286,7 +286,7 @@ def main(argv):
 
     # --- The startup refusal window (the builder said no).
     refusal = RefusalWindow(
-        "This copy of Beerus is not running from the Live Boot "
+        "This copy of Fenrir is not running from the Live Boot "
         "image, so it will not arm the drive wiper. The boot "
         "console only runs on the Live Boot key itself."
     )

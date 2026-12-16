@@ -14,13 +14,13 @@ import os
 
 import pytest
 
-from beerus.commands import (
+from fenrir.commands import (
     ata_secure_erase_commands,
     nvme_format_command,
     nvme_sanitize_command,
     nvme_sanitize_log_command,
 )
-from beerus.errors import (
+from fenrir.errors import (
     BootDeviceError,
     ExecutorNotArmedError,
     MethodUnavailableError,
@@ -29,9 +29,9 @@ from beerus.errors import (
     UnsafeTargetError,
     WipeFailedError,
 )
-from beerus.executor import FileExecutor, RealExecutor, run_overwrite
-from beerus.methods import MethodKind, PassSpec, WipePlan, WipeStep, select_plan
-from beerus.progress import EventKind
+from fenrir.executor import FileExecutor, RealExecutor, run_overwrite
+from fenrir.methods import MethodKind, PassSpec, WipePlan, WipeStep, select_plan
+from fenrir.progress import EventKind
 from conftest import MIB, make_boot_drive, make_drive, make_nvme, make_ssd, make_unidentifiable
 
 SIZE = 2 * MIB
@@ -218,6 +218,31 @@ def test_real_executor_env_without_armed_flag_still_refuses(monkeypatch):
     assert runner.calls == []
 
 
+def test_real_executor_legacy_env_var_still_arms(monkeypatch):
+    # Deployments armed before the v0.7.0 rename set the legacy
+    # variable verbatim; it stays honored alongside the new
+    # name, so an armed deployment does not silently disarm.
+    monkeypatch.delenv(RealExecutor.ARM_ENV_VAR, raising=False)
+    monkeypatch.setenv(RealExecutor.LEGACY_ARM_ENV_VAR, "1")
+    runner = RecordingRunner(0)
+    executor = RealExecutor(armed=True, runner=runner)
+    drive = make_nvme()
+    plan = select_plan(drive)
+    report = executor.execute(drive, plan, _no_emit)
+    assert runner.calls == [nvme_sanitize_command(drive.device_path)]
+    assert report.method_label == plan.method_label
+
+
+def test_real_executor_legacy_env_without_armed_flag_still_refuses(monkeypatch):
+    monkeypatch.setenv(RealExecutor.LEGACY_ARM_ENV_VAR, "1")
+    runner = RecordingRunner(0)
+    executor = RealExecutor(armed=False, runner=runner)
+    drive = make_nvme()
+    with pytest.raises(ExecutorNotArmedError):
+        executor.execute(drive, select_plan(drive), _no_emit)
+    assert runner.calls == []
+
+
 # ------------------------------------------------------------------ RealExecutor armed (fake runner only)
 
 
@@ -357,7 +382,7 @@ def test_real_executor_ata_second_command_failure_mentions_password(monkeypatch)
         executor.execute(drive, select_plan(drive), _no_emit)
     message = excinfo.value.user_message
     assert "temporary password" in message
-    assert '"beerus"' in message
+    assert '"fenrir"' in message
     assert "data is unchanged" in message
     assert excinfo.value.detail == (
         "hdparm --security-erase exited 1 after --security-set-pass succeeded"

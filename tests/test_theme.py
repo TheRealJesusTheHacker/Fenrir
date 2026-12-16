@@ -1,43 +1,42 @@
-"""Palette tests for Beerus Portable.
+"""Palette tests for Fenrir Portable.
 
-Beerus wears its OWN palette — deep violet-black, Beerus
-violet, destruction gold — by the owner's namesake exception
-for this tool (2026-10-20: purple for Beerus "because it's
-appropriate"). Since v0.6.1 the portable carries the same
+Fenrir wears its OWN palette — iron grey, chain steel, blood
+red — by the owner's call for this tool at the v0.7.0 rename
+(2026-12-14). Since v0.6.1 the portable carries the same
 canonical identity as the boot UI. The disciplines pinned
 here:
 
 - the exact constants are literal-pinned, so a silent palette
   drift fails the suite;
 - every text pairing the stylesheet renders clears the 4.5:1
-  contrast floor (violet-on-black is proved, not assumed);
+  contrast floor (steel-on-iron is proved, not assumed);
 - this palette AGREES with the boot UI's, constant for
   constant — one tool, one identity, so the two faces of
-  Beerus cannot drift apart in dress;
-- the violet is present ON PURPOSE (a future sweep draining
-  Beerus back to fleet colors fails loudly here), and the
+  Fenrir cannot drift apart in dress;
+- the steel is present ON PURPOSE (a future sweep draining
+  Fenrir back to fleet colors fails loudly here), and the
   fleet green is gone;
-- the danger red is the fleet's exact pairing, unchanged.
+- the blood red is the danger pairing, unchanged in role.
 """
 
 from __future__ import annotations
 
-from beerus.bootui import theme as bootui_theme
-from beerus_portable import theme
+from fenrir.bootui import theme as bootui_theme
+from fenrir_portable import theme
 
 _PINNED = {
-    "BG": "#0a0614",
-    "PANEL": "#150d24",
-    "PANEL_BORDER": "#2e2150",
-    "TEXT": "#f2edfa",
-    "TEXT_FAINT": "#a99cc9",
-    "VIOLET": "#a478f7",
-    "VIOLET_DARK_TEXT": "#12081f",
-    "GOLD": "#e0aa3e",
-    "ENERGY": "#d0a6ff",
-    "INPUT_BG": "#0e0819",
-    "DISABLED_TEXT": "#948ab5",
-    "RED": "#b03a2e",
+    "BG": "#0b0b0d",
+    "PANEL": "#16171a",
+    "PANEL_BORDER": "#33373d",
+    "TEXT": "#f2f3f4",
+    "TEXT_FAINT": "#a6adb5",
+    "STEEL": "#b7c0c9",
+    "STEEL_DARK_TEXT": "#0b0d0f",
+    "SILVER": "#dde3e8",
+    "ENERGY": "#f2f6f9",
+    "INPUT_BG": "#0f1012",
+    "DISABLED_TEXT": "#8a9199",
+    "RED": "#a61e1e",
     "RED_TEXT": "#ffffff",
 }
 
@@ -80,30 +79,31 @@ def test_the_energy_highlight_meets_the_contrast_floor():
 
 def test_this_palette_is_the_boot_uis():
     # One tool, one identity (v0.6.1): the portable app and the
-    # boot UI pin the same canonical namesake set. If either
-    # module's constants move, this test — and its mirror in
-    # the boot UI's palette tests — fails until both agree
-    # again.
+    # boot UI pin the same canonical set. If either module's
+    # constants move, this test — and its mirror in the boot
+    # UI's palette tests — fails until both agree again.
     assert _palette(theme) == _palette(bootui_theme)
     assert theme.TEXT_PAIRS == bootui_theme.TEXT_PAIRS
 
 
-def test_the_violet_primary_is_purple_dominant_by_design():
-    # The presence/intent guard: Beerus's primary IS purple —
-    # blue and red both well above green, the violet signature.
-    # If a palette sweep ever drains this back toward the fleet
-    # green, this test is the loud failure that stops it.
-    h = theme.VIOLET.lstrip("#")
+def test_the_steel_primary_is_neutral_by_design():
+    # The presence/intent guard: Fenrir's primary IS chain
+    # steel — a near-neutral grey with at most a cool cast,
+    # never a hue of its own. If a palette sweep ever drains
+    # this back toward the fleet green (or anywhere else with
+    # a strong hue), this test is the loud failure that stops
+    # it.
+    h = theme.STEEL.lstrip("#")
     r, g, b = (int(h[i : i + 2], 16) for i in (0, 2, 4))
-    assert b > g + 40 and r > g + 20, (
-        f"VIOLET={theme.VIOLET} (r={r}, g={g}, b={b}) is not "
-        "the purple-dominant Beerus violet the owner approved"
+    assert max(r, g, b) - min(r, g, b) <= 24 and not (g > r + 12 and g > b + 12), (
+        f"STEEL={theme.STEEL} (r={r}, g={g}, b={b}) is not "
+        "the neutral chain steel the owner approved"
     )
 
 
 def test_the_fleet_green_is_gone():
     # The portable wore the fleet green/black until v0.6.0.
-    # Beerus's own identity replaced it: the fleet green and
+    # Fenrir's own identity replaced it: the fleet green and
     # the old near-black green background appear nowhere in
     # the palette or the rendered stylesheet.
     palette = _palette(theme)

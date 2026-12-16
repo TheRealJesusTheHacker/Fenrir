@@ -16,15 +16,15 @@ from pathlib import Path
 
 import pytest
 
-import beerus
-from beerus.bootmedium import IMAGE_MARKER_FORMAT
-from beerus.engine import WipeEngine
-from beerus.errors import BeerusError, RefusalError
-from beerus.executor import FileExecutor, RealExecutor
-from beerus.gates import GateAuthority
-from beerus.live import ConsoleIO, build_live_engine, main, run_console
-from beerus.methods import select_plan
-from beerus.verify import FileSurfaceReader, VerificationVerdict, WipeVerifier
+import fenrir
+from fenrir.bootmedium import IMAGE_MARKER_FORMAT
+from fenrir.engine import WipeEngine
+from fenrir.errors import FenrirError, RefusalError
+from fenrir.executor import FileExecutor, RealExecutor
+from fenrir.gates import GateAuthority
+from fenrir.live import ConsoleIO, build_live_engine, main, run_console
+from fenrir.methods import select_plan
+from fenrir.verify import FileSurfaceReader, VerificationVerdict, WipeVerifier
 from conftest import (
     MIB,
     make_boot_drive,
@@ -114,7 +114,7 @@ def test_console_full_run_wipes_verifies_and_certifies(
     assert contents == b"\x00" * SIZE
     assert "PASSED" in io.text
     assert "Certificate of destruction saved:" in io.text
-    certificates = list(documents_dir.glob("beerus-certificate-*.html"))
+    certificates = list(documents_dir.glob("fenrir-certificate-*.html"))
     assert len(certificates) == 1
     assert "stored in memory only" in io.text
 
@@ -244,7 +244,7 @@ def test_console_document_save_failure_is_plain_and_the_wipe_stands(
 def test_console_unexpected_executor_error_warns_not_sanitized(
     tmp_path, fake_device_file
 ):
-    """M1 regression: a non-BeerusError from the executor must
+    """M1 regression: a non-FenrirError from the executor must
     not escape as a traceback; the drive is NOT sanitized."""
     _path, actual = _filled_device(fake_device_file)
     drive = make_drive(size_bytes=actual)
@@ -337,9 +337,9 @@ def test_console_scope_display_failure_is_plain(
 def test_console_unexpected_document_error_is_plain(
     tmp_path, fake_device_file, monkeypatch
 ):
-    """Round-3 regression: a non-BeerusError while issuing the
+    """Round-3 regression: a non-FenrirError while issuing the
     document is a plain sentence; the wipe still stands."""
-    import beerus.live as live_module
+    import fenrir.live as live_module
 
     def explode(drive, result, operator):
         raise RuntimeError("synthetic explosion")
@@ -376,7 +376,7 @@ def test_console_no_eligible_drives_is_a_designed_state(
 
 def test_console_enumeration_failure_is_plain(tmp_path):
     def broken_enumerator():
-        raise BeerusError("Beerus could not read the list of drives.")
+        raise FenrirError("Fenrir could not read the list of drives.")
 
     authority = GateAuthority()
     engine = WipeEngine(
@@ -465,12 +465,12 @@ class _TextStream:
         return False
 
 
-def _valid_marker_payload(documents_dir="/var/log/beerus/certificates"):
+def _valid_marker_payload(documents_dir="/var/log/fenrir/certificates"):
     return json.dumps(
         {
             "image": IMAGE_MARKER_FORMAT,
             "version": "0.5.0",
-            "volume_label": "BEERUS_KEY",
+            "volume_label": "FENRIR_KEY",
             "documents_dir": documents_dir,
             "built": "2026-10-20",
         }
@@ -502,7 +502,7 @@ def test_main_refuses_a_foreign_marker():
     code = main(
         io=io,
         opener=_marker_opener(
-            '{"image": "someone-elses-image", "volume_label": "BEERUS_KEY"}'
+            '{"image": "someone-elses-image", "volume_label": "FENRIR_KEY"}'
         ),
         environ={},
         geteuid=lambda: 0,
@@ -566,7 +566,7 @@ def test_build_live_engine_arms_both_factors_with_proofs():
     assert engine._executor.armed is True
     assert isinstance(engine._verifier, WipeVerifier)
     assert isinstance(authority, GateAuthority)
-    assert documents_dir == "/var/log/beerus/certificates"
+    assert documents_dir == "/var/log/fenrir/certificates"
 
 
 def test_build_live_engine_refuses_without_proofs():
@@ -591,14 +591,14 @@ def test_build_live_engine_refuses_without_proofs():
 
 def test_build_live_engine_defaults_documents_dir():
     payload = json.dumps(
-        {"image": IMAGE_MARKER_FORMAT, "volume_label": "BEERUS_KEY"}
+        {"image": IMAGE_MARKER_FORMAT, "volume_label": "FENRIR_KEY"}
     )
     _engine, _authority, documents_dir = build_live_engine(
         {},
         opener=_marker_opener(payload),
         geteuid=lambda: 0,
     )
-    assert documents_dir == "/var/log/beerus/certificates"
+    assert documents_dir == "/var/log/fenrir/certificates"
 
 
 def test_live_verifier_can_verify_an_nvme_wipe(fake_device_file):
@@ -629,16 +629,16 @@ def test_importing_the_package_arms_nothing(monkeypatch):
     monkeypatch.delenv(RealExecutor.ARM_ENV_VAR, raising=False)
     import os
 
-    assert beerus.__version__ == "0.6.4"
+    assert fenrir.__version__ == "0.7.0"
     assert os.environ.get(RealExecutor.ARM_ENV_VAR) is None
 
 
 def test_module_entry_point_refuses_cleanly_off_image():
-    """`python3 -m beerus` on an ordinary machine: the designed
+    """`python3 -m fenrir` on an ordinary machine: the designed
     refusal, exit code 2, no warning noise, no traceback."""
-    root = Path(beerus.__file__).resolve().parent.parent
+    root = Path(fenrir.__file__).resolve().parent.parent
     proc = subprocess.run(
-        [sys.executable, "-m", "beerus"],
+        [sys.executable, "-m", "fenrir"],
         cwd=root,
         capture_output=True,
         text=True,

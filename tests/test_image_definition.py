@@ -28,8 +28,8 @@ pytestmark = pytest.mark.skipif(
     reason="Debian image definition checks need POSIX modes/symlinks (Linux)",
 )
 
-import beerus
-from beerus.bootmedium import (
+import fenrir
+from fenrir.bootmedium import (
     DEFAULT_DOCUMENTS_DIR,
     IMAGE_MARKER_FORMAT,
     LIVE_VOLUME_LABEL,
@@ -42,7 +42,7 @@ IMAGE_DIR = REPO_ROOT / "image"
 
 def _load_image_tool(name: str):
     path = IMAGE_DIR / f"{name}.py"
-    spec = importlib.util.spec_from_file_location(f"beerus_image_{name}", path)
+    spec = importlib.util.spec_from_file_location(f"fenrir_image_{name}", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -57,8 +57,8 @@ def _copy_definition_tree(tmp_path: Path) -> tuple[Path, Path]:
     repo = tmp_path / "repo"
     repo.mkdir()
     shutil.copytree(
-        REPO_ROOT / "beerus",
-        repo / "beerus",
+        REPO_ROOT / "fenrir",
+        repo / "fenrir",
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
     )
     image = repo / "image"
@@ -77,8 +77,8 @@ def _hook_text() -> str:
     """The hook's three genuine proofs, for tests that put
     something in front of them."""
     return (
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n"
     )
 
@@ -113,7 +113,7 @@ def test_check_catches_a_label_that_disagrees_with_the_code(tmp_path):
 
 def test_check_catches_a_missing_engine_tool(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
-    package_list = image / "config/package-lists/beerus.list.chroot"
+    package_list = image / "config/package-lists/fenrir.list.chroot"
     text = package_list.read_text(encoding="utf-8")
     package_list.write_text(text.replace("nvme-cli\n", ""), encoding="utf-8")
     problems = check_definition.check(image)
@@ -126,13 +126,13 @@ def test_check_catches_a_service_that_only_mentions_the_launcher(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
     service = (
         image
-        / "config/includes.chroot/etc/systemd/system/beerus-live.service"
+        / "config/includes.chroot/etc/systemd/system/fenrir-live.service"
     )
     text = service.read_text(encoding="utf-8")
     service.write_text(
         text.replace(
-            "ExecStart=/usr/local/bin/beerus-live",
-            "# ExecStart=/usr/local/bin/beerus-live\nExecStart=/bin/sh",
+            "ExecStart=/usr/local/bin/fenrir-live",
+            "# ExecStart=/usr/local/bin/fenrir-live\nExecStart=/bin/sh",
         ),
         encoding="utf-8",
     )
@@ -142,7 +142,7 @@ def test_check_catches_a_service_that_only_mentions_the_launcher(tmp_path):
 
 def test_check_catches_an_emptied_build_hook(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     problems = check_definition.check(image)
     assert any("hook" in problem for problem in problems)
@@ -152,7 +152,7 @@ def test_check_catches_a_non_executable_launcher(tmp_path):
     import os
 
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     os.chmod(launcher, 0o644)
     problems = check_definition.check(image)
     assert any("not executable" in problem for problem in problems)
@@ -160,7 +160,7 @@ def test_check_catches_a_non_executable_launcher(tmp_path):
 
 def test_check_catches_an_unlisted_package(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
-    package_list = image / "config/package-lists/beerus.list.chroot"
+    package_list = image / "config/package-lists/fenrir.list.chroot"
     text = package_list.read_text(encoding="utf-8")
     package_list.write_text(text + "\nopenssh-server\n", encoding="utf-8")
     problems = check_definition.check(image)
@@ -173,7 +173,7 @@ def test_check_catches_directives_in_the_wrong_section(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
     service = (
         image
-        / "config/includes.chroot/etc/systemd/system/beerus-live.service"
+        / "config/includes.chroot/etc/systemd/system/fenrir-live.service"
     )
     text = service.read_text(encoding="utf-8")
     text = text.replace("User=root\n", "")
@@ -187,7 +187,7 @@ def test_check_catches_an_echo_only_hook(tmp_path):
     """Round-3 regression: hook needles printed by echo are
     output, not action."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\necho live.py live-image.json getty@tty1\nexit 0\n",
         encoding="utf-8",
@@ -198,9 +198,9 @@ def test_check_catches_an_echo_only_hook(tmp_path):
 
 def test_check_catches_an_echo_only_launcher(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
-        "#!/bin/sh\necho 'PYTHONPATH=/opt/beerus python3 -m beerus'\n",
+        "#!/bin/sh\necho 'PYTHONPATH=/opt/fenrir python3 -m fenrir'\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -247,7 +247,7 @@ def test_check_catches_flags_smuggled_in_a_trailing_comment(tmp_path):
 
 def test_check_catches_an_indirect_echo_hook(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n/bin/echo live.py live-image.json getty@tty1\n",
         encoding="utf-8",
@@ -258,12 +258,12 @@ def test_check_catches_an_indirect_echo_hook(tmp_path):
 
 def test_check_catches_a_comment_smuggled_launcher(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
-        "PYTHONPATH=/tmp # /opt/beerus\n"
+        "PYTHONPATH=/tmp # /opt/fenrir\n"
         "export PYTHONPATH\n"
-        "exec true # python3 -m beerus\n",
+        "exec true # python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -273,7 +273,7 @@ def test_check_catches_a_comment_smuggled_launcher(tmp_path):
 
 def test_check_catches_a_launcher_that_never_exports(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     text = launcher.read_text(encoding="utf-8")
     launcher.write_text(
         text.replace("export PYTHONPATH\n", ""), encoding="utf-8"
@@ -306,7 +306,7 @@ def test_check_catches_hook_needles_only_printed_or_stored(
     Commands are now analysed one by one — a needle counts only
     in a command that actually runs."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
     problems = check_definition.check(image)
     assert any("hook" in problem for problem in problems)
@@ -316,7 +316,7 @@ def test_check_catches_hook_needles_in_a_heredoc(tmp_path):
     """Round-5 regression: heredoc lines are a command's input,
     not commands — needles inside one prove nothing."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\ncat <<EOF\nlive.py live-image.json getty@tty1\nEOF\n",
         encoding="utf-8",
@@ -349,16 +349,16 @@ def test_check_catches_flags_behind_a_semicolon_on_the_lb_line(tmp_path):
 
 
 def test_check_catches_a_launcher_that_execs_something_else(tmp_path):
-    """Round-5 regression: 'exec true python3 -m beerus' runs
+    """Round-5 regression: 'exec true python3 -m fenrir' runs
     true, not the console — the exec check names the program
     actually exec'd, by token, not by substring."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
-        "PYTHONPATH=/opt/beerus\n"
+        "PYTHONPATH=/opt/fenrir\n"
         "export PYTHONPATH\n"
-        "exec true python3 -m beerus\n",
+        "exec true python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -375,12 +375,12 @@ def test_check_catches_an_export_of_the_wrong_variable(
     variable's value, or as a prefix of a longer name, exports
     nothing the console can use."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
-        "PYTHONPATH=/opt/beerus\n"
+        "PYTHONPATH=/opt/fenrir\n"
         f"{export_line}\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -409,7 +409,7 @@ def test_check_catches_hook_needles_behind_heavier_wrappers(
     by their full paths, and getty@tty1 counts only where
     systemctl masks it."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
     problems = check_definition.check(image)
     assert any("hook" in problem for problem in problems)
@@ -419,11 +419,11 @@ def test_check_catches_a_hook_that_never_masks_getty(tmp_path):
     """Round-6 regression: systemctl merely looking at
     getty@tty1 is not masking it."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "[ -f /opt/beerus/beerus/live.py ] || exit 1\n"
-        "[ -f /etc/beerus/live-image.json ] || exit 1\n"
+        "[ -f /opt/fenrir/fenrir/live.py ] || exit 1\n"
+        "[ -f /etc/fenrir/live-image.json ] || exit 1\n"
         "systemctl status getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -435,11 +435,11 @@ def test_check_accepts_a_minimal_genuine_hook(tmp_path):
     """Positive control for the semantic hook check: a hook that
     does the three jobs in their minimal real form passes."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "[ -f /opt/beerus/beerus/live.py ] || exit 1\n"
-        "[ -f /etc/beerus/live-image.json ] || exit 1\n"
+        "[ -f /opt/fenrir/fenrir/live.py ] || exit 1\n"
+        "[ -f /etc/fenrir/live-image.json ] || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -449,22 +449,22 @@ def test_check_accepts_a_minimal_genuine_hook(tmp_path):
 
 @pytest.mark.parametrize(
     "value",
-    ["/opt/beerus_evil", "/tmp/opt/beerus", "/opt/beerus2:/tmp"],
+    ["/opt/fenrir_evil", "/tmp/opt/fenrir", "/opt/fenrir2:/tmp"],
 )
 def test_check_catches_a_pythonpath_that_only_mentions_the_dir(
     tmp_path, value
 ):
-    """Round-6 regression: /opt/beerus must be a whole component
+    """Round-6 regression: /opt/fenrir must be a whole component
     of the PYTHONPATH value — a longer directory that merely
     starts with it, or a path that merely ends with it, puts
     nothing on the console's path."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
         f"PYTHONPATH={value}\n"
         "export PYTHONPATH\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -474,10 +474,10 @@ def test_check_catches_a_pythonpath_that_only_mentions_the_dir(
 def test_check_catches_hook_tests_of_the_wrong_location(tmp_path):
     """Round-7 regression: existence-testing a same-named file in
     /tmp proves nothing about the staged console at
-    /opt/beerus/beerus/live.py or the marker at
-    /etc/beerus/live-image.json — the paths are anchored."""
+    /opt/fenrir/fenrir/live.py or the marker at
+    /etc/fenrir/live-image.json — the paths are anchored."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "[ -f /tmp/live.py ] || exit 1\n"
@@ -493,11 +493,11 @@ def test_check_catches_a_mask_of_the_wrong_unit(tmp_path):
     """Round-7 regression: getty@tty12 is not getty@tty1 — the
     unit name is matched exactly, not as a substring."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "[ -f /opt/beerus/beerus/live.py ] || exit 1\n"
-        "[ -f /etc/beerus/live-image.json ] || exit 1\n"
+        "[ -f /opt/fenrir/fenrir/live.py ] || exit 1\n"
+        "[ -f /etc/fenrir/live-image.json ] || exit 1\n"
         "systemctl mask getty@tty12.service\n",
         encoding="utf-8",
     )
@@ -510,12 +510,12 @@ def test_check_catches_hook_proofs_in_a_dead_branch(tmp_path):
     never run — the checker marks dead branches and ignores
     them."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "if false; then\n"
-        "[ -f /opt/beerus/beerus/live.py ] || exit 1\n"
-        "[ -f /etc/beerus/live-image.json ] || exit 1\n"
+        "[ -f /opt/fenrir/fenrir/live.py ] || exit 1\n"
+        "[ -f /etc/fenrir/live-image.json ] || exit 1\n"
         "systemctl mask getty@tty1.service\n"
         "fi\n",
         encoding="utf-8",
@@ -529,11 +529,11 @@ def test_check_catches_hook_tests_whose_results_are_discarded(tmp_path):
     and throws the verdict away — the build would succeed with
     the files missing. A proof's failure must stop the hook."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "[ -f /opt/beerus/beerus/live.py ] || true\n"
-        "[ -f /etc/beerus/live-image.json ] || true\n"
+        "[ -f /opt/fenrir/fenrir/live.py ] || true\n"
+        "[ -f /etc/fenrir/live-image.json ] || true\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -546,13 +546,13 @@ def test_check_catches_a_shadowed_pythonpath(tmp_path):
     PYTHONPATH correctly and then overwriting it before the
     exec leaves the console with the wrong value."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
-        "PYTHONPATH=/opt/beerus\n"
+        "PYTHONPATH=/opt/fenrir\n"
         "export PYTHONPATH\n"
         "PYTHONPATH=/tmp\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -564,11 +564,11 @@ def test_check_catches_a_pythonpath_set_in_a_nested_shell(tmp_path):
     ``bash -c`` die with that shell — the launcher is judged on
     its own scope, in order."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
-        "bash -c 'PYTHONPATH=/opt/beerus; export PYTHONPATH'\n"
-        "exec python3 -m beerus\n",
+        "bash -c 'PYTHONPATH=/opt/fenrir; export PYTHONPATH'\n"
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -576,16 +576,16 @@ def test_check_catches_a_pythonpath_set_in_a_nested_shell(tmp_path):
 
 
 def test_check_catches_a_prefix_only_assignment(tmp_path):
-    """Round-7 regression: ``PYTHONPATH=/opt/beerus true``
+    """Round-7 regression: ``PYTHONPATH=/opt/fenrir true``
     assigns only for that one command — it does not persist to
     the exec."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
-        "PYTHONPATH=/opt/beerus true\n"
+        "PYTHONPATH=/opt/fenrir true\n"
         "export PYTHONPATH\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -602,12 +602,12 @@ def test_check_catches_hook_proofs_behind_a_false_condition(
     code however it is spelled — negated, or a literal test
     whose answer is fixed. The checker evaluates both."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         f"if {condition}; then\n"
-        "[ -f /opt/beerus/beerus/live.py ] || exit 1\n"
-        "[ -f /etc/beerus/live-image.json ] || exit 1\n"
+        "[ -f /opt/fenrir/fenrir/live.py ] || exit 1\n"
+        "[ -f /etc/fenrir/live-image.json ] || exit 1\n"
         "systemctl mask getty@tty1.service\n"
         "fi\n",
         encoding="utf-8",
@@ -621,13 +621,13 @@ def test_check_catches_a_set_e_that_comes_too_late(tmp_path):
     tests were run cannot enforce them — enforcement is judged
     in order, and ``set +e`` switches it back off."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "set -e\n"
         "set +e\n"
-        "test -f /opt/beerus/beerus/live.py\n"
-        "test -f /etc/beerus/live-image.json\n"
+        "test -f /opt/fenrir/fenrir/live.py\n"
+        "test -f /etc/fenrir/live-image.json\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -639,11 +639,11 @@ def test_check_catches_a_subshell_exit_offered_as_enforcement(tmp_path):
     """Round-8 regression: ``|| (exit 1)`` exits a subshell, not
     the hook — the build would carry on with the files missing."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "[ -f /opt/beerus/beerus/live.py ] || (exit 1)\n"
-        "[ -f /etc/beerus/live-image.json ] || (exit 1)\n"
+        "[ -f /opt/fenrir/fenrir/live.py ] || (exit 1)\n"
+        "[ -f /etc/fenrir/live-image.json ] || (exit 1)\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -655,12 +655,12 @@ def test_check_catches_hook_proofs_in_an_uncalled_function(tmp_path):
     """Round-8 regression: a function body that is never called
     executes nothing — its proofs count for nothing."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "prove() {\n"
-        "[ -f /opt/beerus/beerus/live.py ] || exit 1\n"
-        "[ -f /etc/beerus/live-image.json ] || exit 1\n"
+        "[ -f /opt/fenrir/fenrir/live.py ] || exit 1\n"
+        "[ -f /etc/fenrir/live-image.json ] || exit 1\n"
         "systemctl mask getty@tty1.service\n"
         "}\n",
         encoding="utf-8",
@@ -673,12 +673,12 @@ def test_check_accepts_hook_proofs_in_a_called_function(tmp_path):
     """Positive control: the same body, actually called, proves
     exactly what the inline form proves."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "prove() {\n"
-        "[ -f /opt/beerus/beerus/live.py ] || exit 1\n"
-        "[ -f /etc/beerus/live-image.json ] || exit 1\n"
+        "[ -f /opt/fenrir/fenrir/live.py ] || exit 1\n"
+        "[ -f /etc/fenrir/live-image.json ] || exit 1\n"
         "systemctl mask getty@tty1.service\n"
         "}\n"
         "prove\n",
@@ -692,13 +692,13 @@ def test_check_catches_an_exec_behind_a_false_condition(tmp_path):
     """Round-8 regression: an exec inside a constant-false
     branch never runs — the console would never start."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
-        "PYTHONPATH=/opt/beerus\n"
+        "PYTHONPATH=/opt/fenrir\n"
         "export PYTHONPATH\n"
         "if [ 1 -eq 2 ]; then\n"
-        "exec python3 -m beerus\n"
+        "exec python3 -m fenrir\n"
         "fi\n",
         encoding="utf-8",
     )
@@ -711,11 +711,11 @@ def test_check_catches_launcher_setup_in_an_uncalled_function(tmp_path):
     function the launcher never calls leave the exec without a
     PYTHONPATH."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
-        "setup() { PYTHONPATH=/opt/beerus; export PYTHONPATH; }\n"
-        "exec python3 -m beerus\n",
+        "setup() { PYTHONPATH=/opt/fenrir; export PYTHONPATH; }\n"
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -729,12 +729,12 @@ def test_check_catches_hook_proofs_behind_an_arithmetic_condition(tmp_path):
     arithmetic, and treats a condition it cannot evaluate as
     untrusted (its branch proves nothing)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "if (( 1 == 2 )); then\n"
-        "[ -f /opt/beerus/beerus/live.py ] || exit 1\n"
-        "[ -f /etc/beerus/live-image.json ] || exit 1\n"
+        "[ -f /opt/fenrir/fenrir/live.py ] || exit 1\n"
+        "[ -f /etc/fenrir/live-image.json ] || exit 1\n"
         "systemctl mask getty@tty1.service\n"
         "fi\n",
         encoding="utf-8",
@@ -748,13 +748,13 @@ def test_check_catches_hook_proofs_in_a_nonmatching_case_arm(tmp_path):
     match the subject never runs — the checker tracks arm
     reachability for literal subjects."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "case 1 in\n"
         "2)\n"
-        "[ -f /opt/beerus/beerus/live.py ] || exit 1\n"
-        "[ -f /etc/beerus/live-image.json ] || exit 1\n"
+        "[ -f /opt/fenrir/fenrir/live.py ] || exit 1\n"
+        "[ -f /etc/fenrir/live-image.json ] || exit 1\n"
         "systemctl mask getty@tty1.service\n"
         ";;\n"
         "esac\n",
@@ -768,13 +768,13 @@ def test_check_accepts_hook_proofs_in_a_matching_case_arm(tmp_path):
     """Positive control: the matching arm runs, and its proofs
     count in full."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "case 1 in\n"
         "1)\n"
-        "[ -f /opt/beerus/beerus/live.py ] || exit 1\n"
-        "[ -f /etc/beerus/live-image.json ] || exit 1\n"
+        "[ -f /opt/fenrir/fenrir/live.py ] || exit 1\n"
+        "[ -f /etc/fenrir/live-image.json ] || exit 1\n"
         "systemctl mask getty@tty1.service\n"
         ";;\n"
         "esac\n",
@@ -789,12 +789,12 @@ def test_check_catches_a_function_called_only_in_a_subshell(tmp_path):
     subshell — its exits cannot stop the hook, so its file
     proofs are unproven even though the body runs."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "prove() {\n"
-        "[ -f /opt/beerus/beerus/live.py ] || exit 1\n"
-        "[ -f /etc/beerus/live-image.json ] || exit 1\n"
+        "[ -f /opt/fenrir/fenrir/live.py ] || exit 1\n"
+        "[ -f /etc/fenrir/live-image.json ] || exit 1\n"
         "}\n"
         "(prove)\n"
         "systemctl mask getty@tty1.service\n",
@@ -809,11 +809,11 @@ def test_check_accepts_a_subshell_test_with_a_top_level_exit(tmp_path):
     status reaches the chain, and the exit itself is at the top
     level, so a missing file genuinely stops the hook."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "( [ -f /opt/beerus/beerus/live.py ] ) || exit 1\n"
-        "( [ -f /etc/beerus/live-image.json ] ) || exit 1\n"
+        "( [ -f /opt/fenrir/fenrir/live.py ] ) || exit 1\n"
+        "( [ -f /etc/fenrir/live-image.json ] ) || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -825,13 +825,13 @@ def test_check_accepts_errexit_set_inside_a_called_function(tmp_path):
     """Positive control: ``set -e`` inside a function the hook
     actually calls persists for the tests that follow it."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "arm() { set -e; }\n"
         "arm\n"
-        "test -f /opt/beerus/beerus/live.py\n"
-        "test -f /etc/beerus/live-image.json\n"
+        "test -f /opt/fenrir/fenrir/live.py\n"
+        "test -f /etc/fenrir/live-image.json\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -844,12 +844,12 @@ def test_check_catches_launcher_setup_called_only_in_a_subshell(tmp_path):
     subshell — its assignments die there and never reach the
     exec."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
-        "setup() { PYTHONPATH=/opt/beerus; export PYTHONPATH; }\n"
+        "setup() { PYTHONPATH=/opt/fenrir; export PYTHONPATH; }\n"
         "(setup)\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -861,11 +861,11 @@ def test_check_catches_launcher_setup_called_after_the_exec(tmp_path):
     happens — exec replaces the shell. Bodies take effect only
     at call sites that precede the exec."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
-        "setup() { PYTHONPATH=/opt/beerus; export PYTHONPATH; }\n"
-        "exec python3 -m beerus\n"
+        "setup() { PYTHONPATH=/opt/fenrir; export PYTHONPATH; }\n"
+        "exec python3 -m fenrir\n"
         "setup\n",
         encoding="utf-8",
     )
@@ -878,12 +878,12 @@ def test_check_accepts_launcher_setup_via_a_called_function(tmp_path):
     before the exec sets the launcher up exactly as inline
     statements would."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
-        "setup() { PYTHONPATH=/opt/beerus; export PYTHONPATH; }\n"
+        "setup() { PYTHONPATH=/opt/fenrir; export PYTHONPATH; }\n"
         "setup\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -893,8 +893,8 @@ def test_check_accepts_launcher_setup_via_a_called_function(tmp_path):
 
 _PROVE_FUNCTION = (
     "prove() {\n"
-    "[ -f /opt/beerus/beerus/live.py ] || exit 1\n"
-    "[ -f /etc/beerus/live-image.json ] || exit 1\n"
+    "[ -f /opt/fenrir/fenrir/live.py ] || exit 1\n"
+    "[ -f /etc/fenrir/live-image.json ] || exit 1\n"
     "systemctl mask getty@tty1.service\n"
     "}\n"
 )
@@ -911,7 +911,7 @@ def test_check_catches_hook_proofs_behind_a_constant_guard(
     judges the guarded command by the guard's evaluated value,
     exactly as it judges an ``if`` condition."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         f"#!/bin/sh\n{_PROVE_FUNCTION}{guard}\n", encoding="utf-8"
     )
@@ -923,7 +923,7 @@ def test_check_accepts_hook_proofs_behind_a_guard_that_passes(tmp_path):
     """Positive control: ``[ 1 -eq 2 ] || prove`` — the guard
     fails, so the call runs and its proofs count in full."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         f"#!/bin/sh\n{_PROVE_FUNCTION}[ 1 -eq 2 ] || prove\n",
         encoding="utf-8",
@@ -932,7 +932,7 @@ def test_check_accepts_hook_proofs_behind_a_guard_that_passes(tmp_path):
     assert not any("hook" in problem for problem in problems)
 
 
-_SETUP_FUNCTION = "setup() { PYTHONPATH=/opt/beerus; export PYTHONPATH; }\n"
+_SETUP_FUNCTION = "setup() { PYTHONPATH=/opt/fenrir; export PYTHONPATH; }\n"
 
 
 @pytest.mark.parametrize(
@@ -952,9 +952,9 @@ def test_check_catches_launcher_setup_behind_a_constant_guard(
     the launcher — the call never runs, so the setup never
     happens, whatever shape the guard takes."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
-        f"#!/bin/sh\n{_SETUP_FUNCTION}{guard}\nexec python3 -m beerus\n",
+        f"#!/bin/sh\n{_SETUP_FUNCTION}{guard}\nexec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -965,9 +965,9 @@ def test_check_accepts_launcher_setup_behind_a_guard_that_passes(tmp_path):
     """Positive control: ``true && setup`` runs the call, and
     the setup counts."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
-        f"#!/bin/sh\n{_SETUP_FUNCTION}true && setup\nexec python3 -m beerus\n",
+        f"#!/bin/sh\n{_SETUP_FUNCTION}true && setup\nexec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -1003,7 +1003,7 @@ def test_check_catches_a_resurrected_chain(tmp_path, guard):
     prove, because the dead ``true`` does not resurrect the
     chain with its own value."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         f"#!/bin/sh\n{_PROVE_FUNCTION}{guard}\n", encoding="utf-8"
     )
@@ -1022,7 +1022,7 @@ def test_check_accepts_a_chain_that_really_reaches_the_call(
     the first through the ``||``, the second through the
     ``&&``."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         f"#!/bin/sh\n{_PROVE_FUNCTION}{chain}\n", encoding="utf-8"
     )
@@ -1034,10 +1034,10 @@ def test_check_catches_launcher_setup_behind_a_resurrected_chain(tmp_path):
     """Round-11 regression: the chain family in the launcher —
     ``false && true && setup`` never calls setup."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         f"#!/bin/sh\n{_SETUP_FUNCTION}false && true && setup\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -1068,7 +1068,7 @@ def test_check_catches_a_chain_split_across_lines(tmp_path, chain):
     the chain status) across the line break instead of
     restarting the command unconditionally."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         f"#!/bin/sh\n{_PROVE_FUNCTION}{chain}\n", encoding="utf-8"
     )
@@ -1081,10 +1081,10 @@ def test_check_catches_launcher_setup_behind_a_split_chain(tmp_path):
     ``false &&`` on one line, ``true && setup`` on the next,
     still never calls setup."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         f"#!/bin/sh\n{_SETUP_FUNCTION}false &&\ntrue && setup\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -1096,12 +1096,12 @@ def test_check_catches_hook_proofs_called_into_a_pipeline(tmp_path):
     runs in a subshell — its exits cannot stop the hook, the
     pipe spelling of the subshell-call defect."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "prove() {\n"
-        "[ -f /opt/beerus/beerus/live.py ] || exit 1\n"
-        "[ -f /etc/beerus/live-image.json ] || exit 1\n"
+        "[ -f /opt/fenrir/fenrir/live.py ] || exit 1\n"
+        "[ -f /etc/fenrir/live-image.json ] || exit 1\n"
         "}\n"
         "prove | cat\n"
         "systemctl mask getty@tty1.service\n",
@@ -1116,12 +1116,12 @@ def test_check_catches_a_piped_test_under_set_e(tmp_path):
     — the pipeline's status is cat's, so the test's failure is
     invisible and enforces nothing."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "set -e\n"
-        "test -f /opt/beerus/beerus/live.py | cat\n"
-        "test -f /etc/beerus/live-image.json\n"
+        "test -f /opt/fenrir/fenrir/live.py | cat\n"
+        "test -f /etc/fenrir/live-image.json\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -1134,11 +1134,11 @@ def test_check_accepts_a_piped_mask(tmp_path):
     ``systemctl mask … | cat`` really masks the unit, and the
     checker credits it."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "[ -f /opt/beerus/beerus/live.py ] || exit 1\n"
-        "[ -f /etc/beerus/live-image.json ] || exit 1\n"
+        "[ -f /opt/fenrir/fenrir/live.py ] || exit 1\n"
+        "[ -f /etc/fenrir/live-image.json ] || exit 1\n"
         "systemctl mask getty@tty1.service | cat\n",
         encoding="utf-8",
     )
@@ -1151,11 +1151,11 @@ def test_check_accepts_a_last_component_test(tmp_path):
     component contributes the pipeline's status, so
     ``… | test -f … || exit 1`` genuinely enforces."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "true | test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "true | test -f /etc/beerus/live-image.json || exit 1\n"
+        "true | test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "true | test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -1169,16 +1169,16 @@ def test_check_accepts_a_last_component_test(tmp_path):
         # A test credited only via set -e is NOT enforced when
         # it is a non-final && member, is backgrounded, or is
         # negated — set -e exempts all three (shell-verified).
-        "test -f /opt/beerus/beerus/live.py && echo ok",
-        "test -f /opt/beerus/beerus/live.py && true",
-        "[ -f /opt/beerus/beerus/live.py ] && echo ok",
-        "true | test -f /opt/beerus/beerus/live.py && echo ok",
-        "true | test -f /opt/beerus/beerus/live.py &&\necho ok",
-        "test -f /opt/beerus/beerus/live.py &",
-        "true | test -f /opt/beerus/beerus/live.py &",
-        "! test -f /opt/beerus/beerus/live.py",
-        "! [ -f /opt/beerus/beerus/live.py ]",
-        "! true | test -f /opt/beerus/beerus/live.py",
+        "test -f /opt/fenrir/fenrir/live.py && echo ok",
+        "test -f /opt/fenrir/fenrir/live.py && true",
+        "[ -f /opt/fenrir/fenrir/live.py ] && echo ok",
+        "true | test -f /opt/fenrir/fenrir/live.py && echo ok",
+        "true | test -f /opt/fenrir/fenrir/live.py &&\necho ok",
+        "test -f /opt/fenrir/fenrir/live.py &",
+        "true | test -f /opt/fenrir/fenrir/live.py &",
+        "! test -f /opt/fenrir/fenrir/live.py",
+        "! [ -f /opt/fenrir/fenrir/live.py ]",
+        "! true | test -f /opt/fenrir/fenrir/live.py",
     ],
 )
 def test_check_catches_tests_exempt_from_errexit(tmp_path, spelling):
@@ -1189,12 +1189,12 @@ def test_check_catches_tests_exempt_from_errexit(tmp_path, spelling):
     standalone test under the same ``set -e``, so only the
     respelled first test can be at fault."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "set -e\n"
         f"{spelling}\n"
-        "test -f /etc/beerus/live-image.json\n"
+        "test -f /etc/fenrir/live-image.json\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -1207,11 +1207,11 @@ def test_check_catches_a_backgrounded_or_exit(tmp_path):
     whole chain — the exit only ever leaves a subshell, so the
     hook itself runs on. Same family as the errexit exemptions."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1 &\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1 &\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -1226,11 +1226,11 @@ def test_check_accepts_a_chain_that_reaches_an_or_exit(tmp_path):
     ``|| exit``. It is credited for the exit, not for set -e
     (there is none here)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "test -f /opt/beerus/beerus/live.py && echo ok || exit 1\n"
-        "test -f /etc/beerus/live-image.json && echo ok || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py && echo ok || exit 1\n"
+        "test -f /etc/fenrir/live-image.json && echo ok || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -1244,22 +1244,22 @@ def test_check_accepts_a_chain_that_reaches_an_or_exit(tmp_path):
         # Round-14 regressions: the errexit exemptions reached
         # through a GROUP — the operator sits on the group's
         # close, not beside the test (context propagation).
-        "( test -f /opt/beerus/beerus/live.py ) && echo ok",
-        "{ test -f /opt/beerus/beerus/live.py; } && echo ok",
-        "( test -f /opt/beerus/beerus/live.py ) | cat",
-        "{ test -f /opt/beerus/beerus/live.py; } | cat",
-        "( test -f /opt/beerus/beerus/live.py ) &",
-        "{ test -f /opt/beerus/beerus/live.py; } &",
-        "( test -f /opt/beerus/beerus/live.py ) || true",
+        "( test -f /opt/fenrir/fenrir/live.py ) && echo ok",
+        "{ test -f /opt/fenrir/fenrir/live.py; } && echo ok",
+        "( test -f /opt/fenrir/fenrir/live.py ) | cat",
+        "{ test -f /opt/fenrir/fenrir/live.py; } | cat",
+        "( test -f /opt/fenrir/fenrir/live.py ) &",
+        "{ test -f /opt/fenrir/fenrir/live.py; } &",
+        "( test -f /opt/fenrir/fenrir/live.py ) || true",
         # Negation one token further away than the test.
-        "{ ! test -f /opt/beerus/beerus/live.py; }",
-        "! ( test -f /opt/beerus/beerus/live.py )",
+        "{ ! test -f /opt/fenrir/fenrir/live.py; }",
+        "! ( test -f /opt/fenrir/fenrir/live.py )",
         # A test inside command substitution used as an
         # argument: its failure is data, never a status.
-        "echo $(test -f /opt/beerus/beerus/live.py)",
+        "echo $(test -f /opt/fenrir/fenrir/live.py)",
         # Negation inside the test expression itself.
-        "test ! -f /opt/beerus/beerus/live.py",
-        "[ ! -f /opt/beerus/beerus/live.py ]",
+        "test ! -f /opt/fenrir/fenrir/live.py",
+        "[ ! -f /opt/fenrir/fenrir/live.py ]",
     ],
 )
 def test_check_catches_grouped_tests_exempt_from_errexit(
@@ -1272,12 +1272,12 @@ def test_check_catches_grouped_tests_exempt_from_errexit(
     context (effective tail, statement negation) instead of
     judging the test segment alone."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "set -e\n"
         f"{spelling}\n"
-        "test -f /etc/beerus/live-image.json\n"
+        "test -f /etc/fenrir/live-image.json\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -1294,15 +1294,15 @@ def test_check_catches_an_if_negation_with_the_exit_in_the_else(
     from the stripped tokens, where the leading ``!`` no
     longer exists, and credited the else-exit.)"""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "if ! test -f /opt/beerus/beerus/live.py\n"
+        "if ! test -f /opt/fenrir/fenrir/live.py\n"
         "then :\n"
         "else\n"
         "exit 1\n"
         "fi\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -1316,14 +1316,14 @@ def test_check_accepts_an_if_negation_with_the_exit_in_the_then(
     """Positive control: the genuine converse — the exit sits
     in the branch the missing file actually takes."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "if ! test -f /opt/beerus/beerus/live.py\n"
+        "if ! test -f /opt/fenrir/fenrir/live.py\n"
         "then\n"
         "exit 1\n"
         "fi\n"
-        "if ! test -f /etc/beerus/live-image.json; then exit 1; fi\n"
+        "if ! test -f /etc/fenrir/live-image.json; then exit 1; fi\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -1351,13 +1351,13 @@ def test_check_catches_function_proofs_called_in_exempt_contexts(
     ``set -e`` OFF inside the body — the exemption is inherited
     at the call site, so the body counts for nothing."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "set -e\n"
         "prove() {\n"
-        "test -f /opt/beerus/beerus/live.py\n"
-        "test -f /etc/beerus/live-image.json\n"
+        "test -f /opt/fenrir/fenrir/live.py\n"
+        "test -f /etc/fenrir/live-image.json\n"
         "}\n"
         f"{call}\n"
         "systemctl mask getty@tty1.service\n",
@@ -1374,12 +1374,12 @@ def test_check_accepts_set_e_proofs_in_a_plainly_called_function(
     ``set -e`` — errexit is judged at the call site (where the
     body runs), not at the definition, so this proves."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "prove() {\n"
-        "test -f /opt/beerus/beerus/live.py\n"
-        "test -f /etc/beerus/live-image.json\n"
+        "test -f /opt/fenrir/fenrir/live.py\n"
+        "test -f /etc/fenrir/live-image.json\n"
         "}\n"
         "set -e\n"
         "prove\n"
@@ -1397,11 +1397,11 @@ def test_check_catches_an_exit_that_only_leaves_a_piped_group(
     exit is a pipeline component inside a brace group; it
     leaves only that subshell, and the hook runs on."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "test -f /opt/beerus/beerus/live.py || { exit 1; } | cat\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || { exit 1; } | cat\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -1414,11 +1414,11 @@ def test_check_catches_launcher_state_set_in_a_subshell(tmp_path):
     ``( … )`` die with the child shell — the launcher's own
     PYTHONPATH is never set, whatever the subshell did."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
-        "( PYTHONPATH=/opt/beerus; export PYTHONPATH )\n"
-        "exec python3 -m beerus\n",
+        "( PYTHONPATH=/opt/fenrir; export PYTHONPATH )\n"
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -1429,15 +1429,15 @@ def test_check_catches_a_backgrounded_setup_call(tmp_path):
     """Round-14 regression: ``setup &`` runs the body in a
     background subshell — its exports never reach the exec."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
         "setup() {\n"
-        "PYTHONPATH=/opt/beerus\n"
+        "PYTHONPATH=/opt/fenrir\n"
         "export PYTHONPATH\n"
         "}\n"
         "setup &\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -1478,13 +1478,13 @@ def test_check_catches_wrapper_prefixed_calls(tmp_path, call):
     function name itself (or ``eval``, which really does run
     its argument as shell input)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "set -e\n"
         "prove() {\n"
-        "test -f /opt/beerus/beerus/live.py\n"
-        "test -f /etc/beerus/live-image.json\n"
+        "test -f /opt/fenrir/fenrir/live.py\n"
+        "test -f /etc/fenrir/live-image.json\n"
         "}\n"
         f"{call}\n"
         "systemctl mask getty@tty1.service\n",
@@ -1499,13 +1499,13 @@ def test_check_accepts_an_eval_call(tmp_path):
     as shell input in the current shell — the body really
     runs, with its call-site context."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "set -e\n"
         "prove() {\n"
-        "test -f /opt/beerus/beerus/live.py\n"
-        "test -f /etc/beerus/live-image.json\n"
+        "test -f /opt/fenrir/fenrir/live.py\n"
+        "test -f /etc/fenrir/live-image.json\n"
         "}\n"
         "eval prove\n"
         "systemctl mask getty@tty1.service\n",
@@ -1527,15 +1527,15 @@ def test_check_catches_wrapper_prefixed_launcher_calls(
     the body was supposed to set (a full bypass, verified
     against a logging python3 stand-in)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
         "setup() {\n"
-        "PYTHONPATH=/opt/beerus\n"
+        "PYTHONPATH=/opt/fenrir\n"
         "export PYTHONPATH\n"
         "}\n"
         f"{call}\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -1555,13 +1555,13 @@ def test_check_catches_errexit_armed_in_a_dead_group(
     paren form was already refused; the brace form was not.)
     """
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "arm() { set -e; }\n"
         f"{arming}\n"
-        "test -f /opt/beerus/beerus/live.py\n"
-        "test -f /etc/beerus/live-image.json\n"
+        "test -f /opt/fenrir/fenrir/live.py\n"
+        "test -f /etc/fenrir/live-image.json\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -1572,10 +1572,10 @@ def test_check_catches_errexit_armed_in_a_dead_group(
 @pytest.mark.parametrize(
     "spelling",
     [
-        "{ ( test -f /opt/beerus/beerus/live.py ); } &",
-        "( test -f /opt/beerus/beerus/live.py; true ) | cat",
-        "( test -f /opt/beerus/beerus/live.py; true ) && echo ok",
-        "{ test -f /opt/beerus/beerus/live.py; true; } && echo ok",
+        "{ ( test -f /opt/fenrir/fenrir/live.py ); } &",
+        "( test -f /opt/fenrir/fenrir/live.py; true ) | cat",
+        "( test -f /opt/fenrir/fenrir/live.py; true ) && echo ok",
+        "{ test -f /opt/fenrir/fenrir/live.py; true; } && echo ok",
     ],
 )
 def test_check_catches_nonfinal_tests_in_exempt_groups(
@@ -1588,12 +1588,12 @@ def test_check_catches_nonfinal_tests_in_exempt_groups(
     non-final chain member) has errexit off inside. The same
     shapes standalone are genuine and stay accepted."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "set -e\n"
         f"{spelling}\n"
-        "test -f /etc/beerus/live-image.json\n"
+        "test -f /etc/fenrir/live-image.json\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -1607,14 +1607,14 @@ def test_check_catches_a_multiline_paren_group_in_a_chain(tmp_path):
     The close lands on an empty part of its own line; the
     segmenter now records it on the group's last command."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "set -e\n"
         "(\n"
-        "test -f /opt/beerus/beerus/live.py\n"
+        "test -f /opt/fenrir/fenrir/live.py\n"
         ") && echo ok\n"
-        "test -f /etc/beerus/live-image.json\n"
+        "test -f /etc/fenrir/live-image.json\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -1626,14 +1626,14 @@ def test_check_accepts_a_multiline_paren_group_standalone(tmp_path):
     """Positive control: the same multi-line group as a plain
     statement under ``set -e`` really is enforced."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "set -e\n"
         "(\n"
-        "test -f /opt/beerus/beerus/live.py\n"
+        "test -f /opt/fenrir/fenrir/live.py\n"
         ")\n"
-        "test -f /etc/beerus/live-image.json\n"
+        "test -f /etc/fenrir/live-image.json\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -1647,12 +1647,12 @@ def test_check_catches_a_layered_negation(tmp_path):
     statement from ``set -e`` however the inner expression
     reads, so the statement can never stop the hook."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "set -e\n"
-        "! test ! -f /opt/beerus/beerus/live.py\n"
-        "test -f /etc/beerus/live-image.json\n"
+        "! test ! -f /opt/fenrir/fenrir/live.py\n"
+        "test -f /etc/fenrir/live-image.json\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -1668,11 +1668,11 @@ def test_check_catches_proofs_in_an_empty_for_loop(tmp_path, header):
     ``while``/``until`` conditions were already evaluated;
     the empty ``for`` list now is too."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        f"{header} test -f /opt/beerus/beerus/live.py || exit 1; done\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        f"{header} test -f /opt/fenrir/fenrir/live.py || exit 1; done\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -1685,12 +1685,12 @@ def test_check_catches_a_redefined_functions_strong_body(tmp_path):
     definition — a strong body shadowed by a weak
     redefinition proves nothing."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "prove() {\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "}\n"
         "prove() {\n"
         "true\n"
@@ -1707,15 +1707,15 @@ def test_check_accepts_a_redefinition_that_ends_strong(tmp_path):
     """Positive control: weak first, strong last — the last
     definition is the one that runs, and it proves."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "prove() {\n"
         "true\n"
         "}\n"
         "prove() {\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "}\n"
         "prove\n"
         "systemctl mask getty@tty1.service\n",
@@ -1733,13 +1733,13 @@ def test_check_catches_errexit_switched_off_before_the_call(
     rescue a call made after ``set +e`` (and the definition's
     own name segment is not a call)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "set -e\n"
         "prove() {\n"
-        "test -f /opt/beerus/beerus/live.py\n"
-        "test -f /etc/beerus/live-image.json\n"
+        "test -f /opt/fenrir/fenrir/live.py\n"
+        "test -f /etc/fenrir/live-image.json\n"
         "}\n"
         "set +e\n"
         "prove\n"
@@ -1763,11 +1763,11 @@ def test_check_catches_a_backgrounded_mask(tmp_path, mask_line):
     mask still counts (it runs to completion synchronously);
     only the background form is refused, matching lb build."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         f"{mask_line}\n",
         encoding="utf-8",
     )
@@ -1793,10 +1793,10 @@ def test_check_catches_a_piped_lb_build(tmp_path):
 @pytest.mark.parametrize(
     "group",
     [
-        "{ test -f /opt/beerus/beerus/live.py; true; } && echo ok",
-        "{ test -f /opt/beerus/beerus/live.py; true; } | cat",
-        "{ test -f /opt/beerus/beerus/live.py; true; } &",
-        "{ test -f /opt/beerus/beerus/live.py; true; } || exit 1",
+        "{ test -f /opt/fenrir/fenrir/live.py; true; } && echo ok",
+        "{ test -f /opt/fenrir/fenrir/live.py; true; } | cat",
+        "{ test -f /opt/fenrir/fenrir/live.py; true; } &",
+        "{ test -f /opt/fenrir/fenrir/live.py; true; } || exit 1",
     ],
 )
 def test_check_catches_brace_groups_in_function_bodies(
@@ -1809,12 +1809,12 @@ def test_check_catches_brace_groups_in_function_bodies(
     now bounded by the body's opening brace instead of
     refusing to look."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "prove() {\n"
         f"{group}\n"
-        "test -f /etc/beerus/live-image.json\n"
+        "test -f /etc/fenrir/live-image.json\n"
         "}\n"
         "set -e\n"
         "prove\n"
@@ -1829,12 +1829,12 @@ def test_check_accepts_a_standalone_brace_group_in_a_body(tmp_path):
     """Positive control: the same group as a plain statement
     in the body really is enforced (shell-verified)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "prove() {\n"
-        "{ test -f /opt/beerus/beerus/live.py; true; }\n"
-        "test -f /etc/beerus/live-image.json\n"
+        "{ test -f /opt/fenrir/fenrir/live.py; true; }\n"
+        "test -f /etc/fenrir/live-image.json\n"
         "}\n"
         "set -e\n"
         "prove\n"
@@ -1851,12 +1851,12 @@ def test_check_catches_an_eval_redefinition(tmp_path):
     checker cannot see — the static body's proofs count for
     nothing (the round-16 eval credit, turned on B8)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "prove() {\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "}\n"
         "eval 'prove() { true; }'\n"
         "prove\n"
@@ -1875,15 +1875,15 @@ def test_check_catches_an_eval_wrapped_wrapper_call(tmp_path):
     reopened B1 (verified against a logging python3: the
     console started with PYTHONPATH empty)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
         "setup() {\n"
-        "PYTHONPATH=/opt/beerus\n"
+        "PYTHONPATH=/opt/fenrir\n"
         "export PYTHONPATH\n"
         "}\n"
         "eval command setup\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -1911,11 +1911,11 @@ def test_check_catches_proofs_in_an_unresolvable_for_loop(
     expansion happens to iterate once — the checker does
     not grade expansions by their quoting."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        f"{header} test -f /opt/beerus/beerus/live.py || exit 1; done\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        f"{header} test -f /opt/fenrir/fenrir/live.py || exit 1; done\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -1929,12 +1929,12 @@ def test_check_accepts_a_for_loop_with_one_literal_word(tmp_path):
     iteration whatever the expansion does, so the body
     really is enforced (shell-verified)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "for i in 1 $EXTRA; do "
-        "test -f /opt/beerus/beerus/live.py || exit 1; done\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1; done\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -1960,12 +1960,12 @@ def test_check_catches_indirect_eval_redefinitions(
     tmp_path, eval_line
 ):
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "prove() {\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "}\n"
         f"{eval_line}\n"
         "prove\n"
@@ -1983,12 +1983,12 @@ def test_check_catches_an_eval_redefinition_inside_a_helper(
     — it executes at the helper's call, and poisons the
     static bodies defined before that call just the same."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "prove() {\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "}\n"
         "sneak() {\n"
         "eval 'prove() { true; }'\n"
@@ -2009,11 +2009,11 @@ def test_check_catches_an_eval_redefinition_of_the_launcher_setup(
     redefines setup; the exec then starts the console with
     no PYTHONPATH (verified against a logging python3)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
         "setup() {\n"
-        "PYTHONPATH=/opt/beerus\n"
+        "PYTHONPATH=/opt/fenrir\n"
         "export PYTHONPATH\n"
         "}\n"
         "sneak() {\n"
@@ -2021,7 +2021,7 @@ def test_check_catches_an_eval_redefinition_of_the_launcher_setup(
         "}\n"
         "sneak\n"
         "setup\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -2035,13 +2035,13 @@ def test_check_catches_proofs_in_a_while_read_loop(tmp_path):
     on a constant-true condition, ``until`` on a
     constant-false one)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "while read x; do "
-        "test -f /opt/beerus/beerus/live.py || exit 1; done "
+        "test -f /opt/fenrir/fenrir/live.py || exit 1; done "
         "< /dev/null\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -2057,13 +2057,13 @@ def test_check_accepts_proofs_in_a_guaranteed_loop(tmp_path):
     before the proofs after the loop — the round-32
     termination model — so it cannot appear here.)"""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "while true; do "
-        "test -f /opt/beerus/beerus/live.py || exit 1; "
+        "test -f /opt/fenrir/fenrir/live.py || exit 1; "
         "break; done\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -2084,12 +2084,12 @@ def test_check_catches_a_shadowed_test_command(tmp_path, shadow):
     could define the same shadow invisibly, so it voids the
     credit too."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         f"{shadow}\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -2101,11 +2101,11 @@ def test_check_catches_a_shadowed_mask_command(tmp_path):
     """Round-21 regression: ``systemctl() { :; }`` before the
     mask — the mask line runs, and masks nothing."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl() { :; }\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
@@ -2141,14 +2141,14 @@ def test_check_catches_an_eval_that_rewrites_launcher_state(
     after an unresolvable eval is unknown until plain
     statements re-establish it."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
-        "PYTHONPATH=/opt/beerus\n"
+        "PYTHONPATH=/opt/fenrir\n"
         "export PYTHONPATH\n"
         "E='PYTHONPATH=/tmp/elsewhere'\n"
         "eval \"$E\"\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -2166,16 +2166,16 @@ def test_check_accepts_state_reestablished_after_an_eval(tmp_path):
     only PYTHONPATH, was shell-proved to run a planted
     python3 and is pinned as refused by the next test.)"""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
         "E='PYTHONPATH=/tmp/elsewhere'\n"
         "eval \"$E\"\n"
-        "PYTHONPATH=/opt/beerus\n"
+        "PYTHONPATH=/opt/fenrir\n"
         "export PYTHONPATH\n"
         "PATH=/usr/bin:/bin\n"
         "export PATH\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -2189,13 +2189,13 @@ def test_check_accepts_oneline_nested_loops(tmp_path):
     ``done`` popped the while frame and everything after the
     loop was misjudged dead (a fail-safe false negative)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "while true; do for i in 1; do "
-        "test -f /opt/beerus/beerus/live.py || exit 1; "
+        "test -f /opt/fenrir/fenrir/live.py || exit 1; "
         "break 2; done; done\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -2218,12 +2218,12 @@ def test_check_catches_an_aliased_proof_command(tmp_path, line, needle):
     (shell-verified in dash; bash is immune, dash is the
     target)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         f"{line}\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -2238,12 +2238,12 @@ def test_check_catches_a_sourced_shadow_file(tmp_path):
     file could define any shadow, so sourcing before the
     proofs voids them."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         ". /usr/local/lib/defs.sh\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -2291,7 +2291,7 @@ def test_check_catches_a_unit_that_overrides_its_restart(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
     unit = (
         image
-        / "config/includes.chroot/etc/systemd/system/beerus-live.service"
+        / "config/includes.chroot/etc/systemd/system/fenrir-live.service"
     )
     text = unit.read_text(encoding="utf-8")
     unit.write_text(
@@ -2312,7 +2312,7 @@ def test_check_catches_a_reset_restart_prevent_list(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
     unit = (
         image
-        / "config/includes.chroot/etc/systemd/system/beerus-live.service"
+        / "config/includes.chroot/etc/systemd/system/fenrir-live.service"
     )
     text = unit.read_text(encoding="utf-8")
     unit.write_text(
@@ -2332,7 +2332,7 @@ def test_check_catches_a_second_exec_start(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
     unit = (
         image
-        / "config/includes.chroot/etc/systemd/system/beerus-live.service"
+        / "config/includes.chroot/etc/systemd/system/fenrir-live.service"
     )
     text = unit.read_text(encoding="utf-8")
     unit.write_text(
@@ -2349,7 +2349,7 @@ def test_check_catches_a_quote_split_forbidden_colour(tmp_path):
     split across quotes is the word at runtime; the
     scan strips quotes before looking."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     text = launcher.read_text(encoding="utf-8")
     launcher.write_text(text + "X='pur''ple'\n", encoding="utf-8")
     problems = check_definition.check(image)
@@ -2393,13 +2393,13 @@ def test_check_catches_unseen_text_in_a_called_helper(tmp_path, body):
     and bash: the sourced/eval'd shadow survives every
     proof after the call."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         f"sneak() {{\n{body}\n}}\n"
         "sneak\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -2413,11 +2413,11 @@ def test_check_catches_unseen_text_after_the_checks(tmp_path):
     shell proof sourced a file that unmasked the login
     the hook had just masked."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n"
         ". ./late.sh\n",
         encoding="utf-8",
@@ -2432,11 +2432,11 @@ def test_check_catches_a_path_prefix_on_the_mask(tmp_path):
     PATH assignment governs the lookup of that very
     command (shell-verified in dash and bash)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "PATH=./evilbin:/usr/bin:/bin "
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
@@ -2472,13 +2472,13 @@ def test_check_catches_a_relative_path_in_the_launcher(tmp_path):
     the definition itself can plant into. A relative
     PATH before the exec voids the exec credit."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
         "PATH=.:/usr/bin:/bin\n"
-        "PYTHONPATH=/opt/beerus\n"
+        "PYTHONPATH=/opt/fenrir\n"
         "export PYTHONPATH\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -2510,13 +2510,13 @@ def test_check_accepts_an_exec_start_reset(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
     unit = (
         image
-        / "config/includes.chroot/etc/systemd/system/beerus-live.service"
+        / "config/includes.chroot/etc/systemd/system/fenrir-live.service"
     )
     text = unit.read_text(encoding="utf-8")
     unit.write_text(
         text.replace(
-            "ExecStart=/usr/local/bin/beerus-live",
-            "ExecStart=\nExecStart=/usr/local/bin/beerus-live",
+            "ExecStart=/usr/local/bin/fenrir-live",
+            "ExecStart=\nExecStart=/usr/local/bin/fenrir-live",
         ),
         encoding="utf-8",
     )
@@ -2530,7 +2530,7 @@ def test_check_catches_the_colour_split_by_an_expansion(tmp_path):
     inside the word contributes nothing, so the word
     split by one is the word at runtime (dash-verified)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     text = launcher.read_text(encoding="utf-8")
     launcher.write_text(text + "X=pur${EMPTY}ple\n", encoding="utf-8")
     problems = check_definition.check(image)
@@ -2543,14 +2543,14 @@ def test_check_catches_unseen_text_two_helpers_deep(tmp_path):
     executes at the outermost helper's top-level call
     (shell-verified in dash and bash)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "inner() {\n. ./defs.sh\n}\n"
         "outer() {\ninner\n}\n"
         "outer\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -2564,13 +2564,13 @@ def test_check_catches_unseen_text_called_as_a_condition(tmp_path):
     the execution recogniser strips condition keywords
     the errexit recogniser keeps."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "sneak() {\n. ./defs.sh\n}\n"
         "if sneak; then :; fi\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -2585,13 +2585,13 @@ def test_check_catches_a_dynamic_dispatch_before_the_checks(
     itself an expansion (``$FN``) is a dispatch the
     checker cannot see — an execution point on its own."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "FN=sneak\n"
         "$FN\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -2610,13 +2610,13 @@ def test_check_catches_unseen_text_voiding_the_launcher_path(
     planted python3 ran); the updated round-21 control
     re-establishes both and passes."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
         "eval \"$E\"\n"
-        "PYTHONPATH=/opt/beerus\n"
+        "PYTHONPATH=/opt/fenrir\n"
         "export PYTHONPATH\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -2686,13 +2686,13 @@ def test_check_catches_unseen_text_called_through_eval(tmp_path):
     shadow voids the proofs exactly as after a plain
     call."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "sneak() {\n. ./defs.sh\n}\n"
         "eval sneak\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -2708,11 +2708,11 @@ def test_check_catches_unset_path_before_the_mask(tmp_path):
     systemctl cannot resolve. The test proofs are
     builtins and correctly survive."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "unset PATH\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
@@ -2726,13 +2726,13 @@ def test_check_catches_unset_pythonpath_in_the_launcher(tmp_path):
     unset PYTHONPATH is simply gone — the console would
     start without the staged package."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
-        "PYTHONPATH=/opt/beerus\n"
+        "PYTHONPATH=/opt/fenrir\n"
         "export PYTHONPATH\n"
         "unset PYTHONPATH\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -2745,12 +2745,12 @@ def test_check_catches_an_exec_before_the_checks(tmp_path):
     shell too — so nothing after a live top-level exec
     ever runs. It terminates exactly like exit."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "exec true\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -2796,13 +2796,13 @@ def test_check_accepts_an_uncalled_unseen_helper_in_the_launcher(
     executes nothing; the launcher loop's call check no
     longer fires on the definition's own name segment."""
     _repo, image = _copy_definition_tree(tmp_path)
-    launcher = image / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image / "config/includes.chroot/usr/local/bin/fenrir-live"
     launcher.write_text(
         "#!/bin/sh\n"
         "sneak() { eval \"$X\"; }\n"
-        "PYTHONPATH=/opt/beerus\n"
+        "PYTHONPATH=/opt/fenrir\n"
         "export PYTHONPATH\n"
-        "exec python3 -m beerus\n",
+        "exec python3 -m fenrir\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -2820,13 +2820,13 @@ def test_check_catches_unseen_text_called_through_a_wrapped_eval(
     correctly does NOT call the function and stays
     accepted (pinned by the suite's controls)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "sneak() {\n. ./defs.sh\n}\n"
         "command eval sneak\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -2840,12 +2840,12 @@ def test_check_catches_an_exec_on_a_proven_chain(tmp_path):
     provably reaches (``true && exec …``) ends the
     script just as a bare one does."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "true && exec true\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -2859,13 +2859,13 @@ def test_check_catches_an_exec_in_a_called_helper(tmp_path):
     the direct analogue of the two-deep unseen-text
     hole, closed the same way."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "h() {\nexec true\n}\n"
         "h\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -2878,12 +2878,12 @@ def test_check_accepts_an_exec_in_a_subshell(tmp_path):
     an exec inside a subshell replaces only the child —
     the parent script, and its proofs, run on."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "( exec true )\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -2896,12 +2896,12 @@ def test_check_accepts_a_redirection_only_exec(tmp_path):
     an exec with no command — only redirections —
     reassigns file descriptors and terminates nothing."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "exec >/dev/null\n"
-        "test -f /opt/beerus/beerus/live.py || exit 1\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -2927,7 +2927,7 @@ def test_check_catches_colour_assembled_by_join_over_a_tuple(
 
 def test_check_catches_a_missing_copy_off_tool(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
-    package_list = image / "config/package-lists/beerus.list.chroot"
+    package_list = image / "config/package-lists/fenrir.list.chroot"
     text = package_list.read_text(encoding="utf-8")
     package_list.write_text(
         text.replace("openssh-client\n", ""), encoding="utf-8"
@@ -2944,7 +2944,7 @@ def test_check_ignores_words_in_the_staged_tree(tmp_path):
     repo, image = _copy_definition_tree(tmp_path)
     stage_image.stage(repo, image, built="2026-10-20")
     staged_live = (
-        image / "config/includes.chroot/opt/beerus/beerus/live.py"
+        image / "config/includes.chroot/opt/fenrir/fenrir/live.py"
     )
     with open(staged_live, "a", encoding="utf-8") as fh:
         fh.write("\n# Brand rule: no purple anywhere.\n")
@@ -2959,17 +2959,17 @@ def test_stage_produces_a_complete_image_tree(tmp_path):
     marker = stage_image.stage(repo, image, built="2026-10-20")
 
     includes = image / "config" / "includes.chroot"
-    staged_marker = includes / "etc" / "beerus" / "live-image.json"
+    staged_marker = includes / "etc" / "fenrir" / "live-image.json"
     assert staged_marker.is_file()
     loaded = load_image_marker(str(staged_marker))
     assert loaded is not None
     assert loaded["image"] == IMAGE_MARKER_FORMAT
-    assert loaded["version"] == beerus.__version__
+    assert loaded["version"] == fenrir.__version__
     assert loaded["volume_label"] == LIVE_VOLUME_LABEL
     assert loaded["documents_dir"] == DEFAULT_DOCUMENTS_DIR
     assert marker == loaded
 
-    staged_package = includes / "opt" / "beerus" / "beerus"
+    staged_package = includes / "opt" / "fenrir" / "fenrir"
     assert (staged_package / "live.py").is_file()
     assert (staged_package / "bootmedium.py").is_file()
     assert not list(staged_package.rglob("__pycache__"))
@@ -2983,7 +2983,7 @@ def test_stage_is_rebuilt_fresh_each_time(tmp_path):
     stage_image.stage(repo, image, built="2026-10-20")
     stale = (
         image
-        / "config/includes.chroot/opt/beerus/beerus/stale-leftover.py"
+        / "config/includes.chroot/opt/fenrir/fenrir/stale-leftover.py"
     )
     stale.write_text("# leftover from an older build\n", encoding="utf-8")
     stage_image.stage(repo, image, built="2026-10-20")
@@ -2992,7 +2992,7 @@ def test_stage_is_rebuilt_fresh_each_time(tmp_path):
 
 def test_stage_refuses_a_tree_without_the_console(tmp_path):
     repo, image = _copy_definition_tree(tmp_path)
-    (repo / "beerus" / "live.py").unlink()
+    (repo / "fenrir" / "live.py").unlink()
     with pytest.raises(stage_image.StageError):
         stage_image.stage(repo, image, built="2026-10-20")
 
@@ -3015,7 +3015,7 @@ def test_stage_refuses_a_symlink_inside_the_package(tmp_path):
     repo, image = _copy_definition_tree(tmp_path)
     secret = tmp_path / "outside-the-package.txt"
     secret.write_text("not package content", encoding="utf-8")
-    os.symlink(secret, repo / "beerus" / "link.txt")
+    os.symlink(secret, repo / "fenrir" / "link.txt")
     with pytest.raises(stage_image.StageError):
         stage_image.stage(repo, image, built="2026-10-20")
 
@@ -3030,10 +3030,10 @@ def test_build_script_and_code_agree_on_the_label():
 
 def test_version_is_consistent_across_the_release_surfaces():
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert f'version = "{beerus.__version__}"' in pyproject
-    spec = (REPO_ROOT / "packaging" / "Beerus.spec").read_text(encoding="utf-8")
-    assert f'"{beerus.__version__}"' in spec
-    assert f"Version {beerus.__version__} matches" in spec
+    assert f'version = "{fenrir.__version__}"' in pyproject
+    spec = (REPO_ROOT / "packaging" / "Fenrir.spec").read_text(encoding="utf-8")
+    assert f'"{fenrir.__version__}"' in spec
+    assert f"Version {fenrir.__version__} matches" in spec
 
 
 def test_check_catches_an_exec_called_through_eval(tmp_path):
@@ -3045,7 +3045,7 @@ def test_check_catches_an_exec_called_through_eval(tmp_path):
     termination graph now shares the unseen-text graph's
     eval-transparent edges."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "h() { exec true; }\n"
@@ -3069,7 +3069,7 @@ def test_check_catches_an_exec_in_a_condition_called_helper(
     those calls, and the termination pass believed the
     flag. Termination is computed from execution."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "h() { exec true; }\n" + call + "\n" + _hook_text(),
@@ -3085,7 +3085,7 @@ def test_check_catches_an_exec_two_helpers_deep(tmp_path):
     since round 26 — an exec two helpers deep ends the
     script at the outer call."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "a() { exec true; }\n"
@@ -3111,7 +3111,7 @@ def test_check_catches_an_exit_in_a_called_helper(tmp_path, prefix):
     ends the script exactly as a bare one does, and the
     proofs after the call never run."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n" + prefix + "\n" + _hook_text(),
         encoding="utf-8",
@@ -3134,7 +3134,7 @@ def test_check_catches_an_exit_on_a_proven_path(tmp_path, line):
     chain or in a proven branch/loop body terminates the
     script before the proofs that follow it."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n" + line + "\n" + _hook_text(),
         encoding="utf-8",
@@ -3160,7 +3160,7 @@ def test_check_accepts_a_terminator_behind_an_unevaluable_guard(
     exactly this shape). Termination is universal — every
     path must end — where a proof is existential."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n" + line + "\n" + _hook_text(),
         encoding="utf-8",
@@ -3174,7 +3174,7 @@ def test_check_accepts_a_return_in_a_called_helper(tmp_path):
     the function — the script goes on — and is not a
     terminator (shell-proved in the round-32 audit)."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "h() { return 1; }\n"
@@ -3192,7 +3192,7 @@ def test_check_catches_unseen_text_through_nested_evals(tmp_path):
     reported a callee named "eval", which has no body, so
     no edge existed. Nested evals now unwrap."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "sneak() { . ./defs.sh; }\n"
@@ -3260,7 +3260,7 @@ def test_check_catches_a_terminator_riding_the_else_segment(
     The segmenter and the termination replay both switch
     the frame before judging an else segment now."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n" + line + "\n" + _hook_text(),
         encoding="utf-8",
@@ -3277,7 +3277,7 @@ def test_check_accepts_a_terminator_riding_a_dead_else_segment(
     its terminator never runs, and the proofs after it are
     genuine."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "if true; then :; else exit 1; fi\n" + _hook_text(),
@@ -3293,12 +3293,12 @@ def test_check_credits_a_proof_riding_the_else_segment(tmp_path):
     of a proven-false condition runs on every path that
     reaches it and is credited."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "if false; then :; else "
-        "test -f /opt/beerus/beerus/live.py || exit 1; fi\n"
-        "test -f /etc/beerus/live-image.json || exit 1\n"
+        "test -f /opt/fenrir/fenrir/live.py || exit 1; fi\n"
+        "test -f /etc/fenrir/live-image.json || exit 1\n"
         "systemctl mask getty@tty1.service\n",
         encoding="utf-8",
     )
@@ -3347,7 +3347,7 @@ def test_check_catches_a_terminator_as_an_elif_condition(
     it executes in: exactly when no earlier branch was
     taken."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         f"if false; then :; elif {word}; then :; fi\n"
@@ -3365,7 +3365,7 @@ def test_check_catches_a_terminator_in_an_elif_condition_helper(
     helper — ``elif h`` with an exit in h's body executes
     h on every path that reaches the elif."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "h() { exit 1; }\n"
@@ -3398,7 +3398,7 @@ def test_check_catches_unseen_text_as_an_elif_condition(
     discarded with the segment's wrong dead stamp, before
     the proofs and (second form) after them alike."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n" + prefix + body + _hook_text(),
         encoding="utf-8",
@@ -3414,7 +3414,7 @@ def test_check_accepts_a_terminator_as_a_dead_elif_condition(
     first branch the elif condition is never evaluated —
     its terminator never runs and the proofs stand."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "if true; then :; elif exit 1; then :; fi\n"
@@ -3432,7 +3432,7 @@ def test_check_accepts_a_terminator_behind_an_unknown_elif(
     elif, a body terminator ends only that branch's path;
     the proofs after the chain still run on the others."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         'if false; then :; elif [ -n "$X" ]; then exit 1; fi\n'
@@ -3489,7 +3489,7 @@ def test_check_catches_a_terminator_in_a_riding_nested_chain(
     now opens its frame in the segmenter and in the
     termination replay alike."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n" + line + "\n" + _hook_text(),
         encoding="utf-8",
@@ -3504,7 +3504,7 @@ def test_check_catches_unseen_text_in_a_riding_nested_chain(tmp_path):
     condition executed on every path and was discarded
     with the outer frame's state."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "if true; then if false; then :; "
@@ -3523,7 +3523,7 @@ def test_check_accepts_a_riding_nested_chain_in_a_dead_branch(
     as a whole; its inner terminators never execute and
     the proofs after the outer chain stand."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "if false; then if false; then :; elif exit 1; "
@@ -3542,7 +3542,7 @@ def test_check_accepts_a_riding_nested_chain_behind_an_unknown_branch(
     only; its terminators are not proven on every path
     and the proofs stand."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         'if [ -n "$X" ]; then if false; then :; '
@@ -3569,7 +3569,7 @@ def test_check_catches_an_exhaustive_branch_cover(tmp_path, line):
     fall through, EVERY path ends. The branch-cover pass
     joins the branches at ``fi``."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n" + line + "\n" + _hook_text(),
         encoding="utf-8",
@@ -3584,7 +3584,7 @@ def test_check_catches_a_helper_branch_cover(tmp_path):
     every reachable branch, covers the chain the same
     way a direct terminator in each branch does."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "h() { exit 1; }\n"
@@ -3600,7 +3600,7 @@ def test_check_accepts_a_chain_with_a_surviving_branch(tmp_path):
     through to the code after the chain is enough — the
     cover needs every reachable branch, not any."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         'if [ -n "$X" ]; then exit 1; else :; fi\n'
@@ -3621,7 +3621,7 @@ def test_check_accepts_a_terminator_in_an_unproven_case_arm(
     so the proofs after ``esac`` stand when the arm
     does not match."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     hook.write_text(
         "#!/bin/sh\n"
         "case $X in (x) exit 1;; esac\n" + _hook_text(),
@@ -3635,8 +3635,8 @@ def test_check_accepts_a_terminator_in_an_unproven_case_arm(
 # Phase 4: the graphical session in the definition
 # ------------------------------------------------------------------
 
-_LAUNCHER = "config/includes.chroot/usr/local/bin/beerus-live"
-_UI_CLIENT = "config/includes.chroot/usr/local/bin/beerus-ui"
+_LAUNCHER = "config/includes.chroot/usr/local/bin/fenrir-live"
+_UI_CLIENT = "config/includes.chroot/usr/local/bin/fenrir-ui"
 
 
 def _mutate_launcher(image, old, new):
@@ -3651,7 +3651,7 @@ def test_check_catches_a_missing_gui_package(tmp_path):
     """Phase 4 regression: the graphical session's packages are
     required as listed package tokens, one by one."""
     _repo, image = _copy_definition_tree(tmp_path)
-    package_list = image / "config/package-lists/beerus.list.chroot"
+    package_list = image / "config/package-lists/fenrir.list.chroot"
     text = package_list.read_text(encoding="utf-8")
     package_list.write_text(text.replace("xinit\n", ""), encoding="utf-8")
     problems = check_definition.check(image)
@@ -3662,7 +3662,7 @@ def test_check_catches_a_missing_ui_client(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
     (image / _UI_CLIENT).unlink()
     problems = check_definition.check(image)
-    assert any("beerus-ui" in problem for problem in problems)
+    assert any("fenrir-ui" in problem for problem in problems)
 
 
 def test_check_catches_a_non_executable_ui_client(tmp_path):
@@ -3672,7 +3672,7 @@ def test_check_catches_a_non_executable_ui_client(tmp_path):
     os.chmod(image / _UI_CLIENT, 0o644)
     problems = check_definition.check(image)
     assert any(
-        "beerus-ui is not executable" in problem for problem in problems
+        "fenrir-ui is not executable" in problem for problem in problems
     )
 
 
@@ -3686,7 +3686,7 @@ def test_check_catches_a_ui_client_that_starts_the_console_module(
     client = image / _UI_CLIENT
     text = client.read_text(encoding="utf-8")
     client.write_text(
-        text.replace("python3 -m beerus.bootui", "python3 -m beerus"),
+        text.replace("python3 -m fenrir.bootui", "python3 -m fenrir"),
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -3696,7 +3696,7 @@ def test_check_catches_a_ui_client_that_starts_the_console_module(
 def test_check_catches_a_launcher_without_startx(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_launcher(
-        image, "  startx /usr/local/bin/beerus-ui -- :0 vt1 -keeptty\n", ""
+        image, "  startx /usr/local/bin/fenrir-ui -- :0 vt1 -keeptty\n", ""
     )
     problems = check_definition.check(image)
     assert any(
@@ -3712,11 +3712,11 @@ def test_check_catches_a_launcher_that_falls_back_first(tmp_path):
     launcher = image / _LAUNCHER
     launcher.write_text(
         "#!/bin/sh\n"
-        'PYTHONPATH="/opt/beerus${PYTHONPATH:+:$PYTHONPATH}"\n'
+        'PYTHONPATH="/opt/fenrir${PYTHONPATH:+:$PYTHONPATH}"\n'
         "export PYTHONPATH\n"
-        'exec python3 -m beerus "$@"\n'
-        "startx /usr/local/bin/beerus-ui -- :0 vt1 -keeptty\n"
-        "beerus_status=$?\n",
+        'exec python3 -m fenrir "$@"\n'
+        "startx /usr/local/bin/fenrir-ui -- :0 vt1 -keeptty\n"
+        "fenrir_status=$?\n",
         encoding="utf-8",
     )
     problems = check_definition.check(image)
@@ -3736,8 +3736,8 @@ def test_check_catches_a_launcher_that_swallows_the_startx_status(
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_launcher(
         image,
-        "startx /usr/local/bin/beerus-ui -- :0 vt1 -keeptty\n",
-        "startx /usr/local/bin/beerus-ui -- :0 vt1 -keeptty || true\n",
+        "startx /usr/local/bin/fenrir-ui -- :0 vt1 -keeptty\n",
+        "startx /usr/local/bin/fenrir-ui -- :0 vt1 -keeptty || true\n",
     )
     problems = check_definition.check(image)
     assert any("swallows" in problem for problem in problems)
@@ -3745,7 +3745,7 @@ def test_check_catches_a_launcher_that_swallows_the_startx_status(
 
 def test_check_catches_a_launcher_without_a_status_capture(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
-    _mutate_launcher(image, "  beerus_status=$?\n", "")
+    _mutate_launcher(image, "  fenrir_status=$?\n", "")
     problems = check_definition.check(image)
     assert any(
         "does not capture" in problem for problem in problems
@@ -3761,7 +3761,7 @@ def test_check_catches_a_launcher_that_lets_a_refusal_fall_through(
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_launcher(
         image,
-        '  if [ "$beerus_status" -eq 2 ]; then\n    exit 2\n  fi\n',
+        '  if [ "$fenrir_status" -eq 2 ]; then\n    exit 2\n  fi\n',
         "",
     )
     problems = check_definition.check(image)
@@ -3774,8 +3774,8 @@ def test_check_catches_a_launcher_whose_startx_client_is_wrong(
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_launcher(
         image,
-        "startx /usr/local/bin/beerus-ui",
-        "startx /usr/local/bin/beerus-console",
+        "startx /usr/local/bin/fenrir-ui",
+        "startx /usr/local/bin/fenrir-console",
     )
     problems = check_definition.check(image)
     assert any("client" in problem for problem in problems)
@@ -3799,8 +3799,8 @@ def test_check_catches_an_exit_zero_parked_in_the_else_branch(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_launcher(
         image,
-        '  if [ "$beerus_status" -eq 0 ]; then\n    exit 0\n  fi\n',
-        '  if [ "$beerus_status" -eq 0 ]; then\n'
+        '  if [ "$fenrir_status" -eq 0 ]; then\n    exit 0\n  fi\n',
+        '  if [ "$fenrir_status" -eq 0 ]; then\n'
         '    echo "graphical session finished"\n'
         "  else\n"
         "    exit 0\n"
@@ -3817,8 +3817,8 @@ def test_check_catches_an_exit_two_parked_in_the_else_branch(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_launcher(
         image,
-        '  if [ "$beerus_status" -eq 2 ]; then\n    exit 2\n  fi\n',
-        '  if [ "$beerus_status" -eq 2 ]; then\n'
+        '  if [ "$fenrir_status" -eq 2 ]; then\n    exit 2\n  fi\n',
+        '  if [ "$fenrir_status" -eq 2 ]; then\n'
         '    echo "not a refusal"\n'
         "  else\n"
         "    exit 2\n"
@@ -3845,8 +3845,8 @@ def test_check_catches_a_backgrounded_startx(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_launcher(
         image,
-        "startx /usr/local/bin/beerus-ui -- :0 vt1 -keeptty\n",
-        "startx /usr/local/bin/beerus-ui -- :0 vt1 -keeptty &\n",
+        "startx /usr/local/bin/fenrir-ui -- :0 vt1 -keeptty\n",
+        "startx /usr/local/bin/fenrir-ui -- :0 vt1 -keeptty &\n",
     )
     problems = check_definition.check(image)
     assert any("background" in problem for problem in problems)
@@ -3858,8 +3858,8 @@ def test_check_catches_a_pipelined_startx(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_launcher(
         image,
-        "startx /usr/local/bin/beerus-ui -- :0 vt1 -keeptty\n",
-        "startx /usr/local/bin/beerus-ui -- :0 vt1 -keeptty | cat\n",
+        "startx /usr/local/bin/fenrir-ui -- :0 vt1 -keeptty\n",
+        "startx /usr/local/bin/fenrir-ui -- :0 vt1 -keeptty | cat\n",
     )
     problems = check_definition.check(image)
     assert any(
@@ -3870,7 +3870,7 @@ def test_check_catches_a_pipelined_startx(tmp_path):
 
 _NOTICE_1 = 'echo "The graphical session could not start on this machine."\n'
 _NOTICE_2 = (
-    'echo "Beerus is continuing in its text console — the same '
+    'echo "Fenrir is continuing in its text console — the same '
     "confirmation steps, the same engine, the same job documents.\"\n"
 )
 
@@ -3894,7 +3894,7 @@ def test_check_catches_a_lying_fallback_notice(tmp_path):
     _mutate_launcher(
         image,
         _NOTICE_2,
-        'echo "Beerus is continuing in its graphical session — '
+        'echo "Fenrir is continuing in its graphical session — '
         "the same confirmation steps, the same engine, the same "
         'job documents."\n',
     )
@@ -3904,33 +3904,33 @@ def test_check_catches_a_lying_fallback_notice(tmp_path):
 
 def test_check_catches_a_ui_client_without_a_python_path(tmp_path):
     """Phase 4 fix regression (F-05, auditor mutation m07):
-    beerus-ui loses the lines that put the staged package on
+    fenrir-ui loses the lines that put the staged package on
     its path — the graphical session could not import the
     staged package and would never start."""
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_ui_client(
         image,
-        'PYTHONPATH="/opt/beerus${PYTHONPATH:+:$PYTHONPATH}"\n'
+        'PYTHONPATH="/opt/fenrir${PYTHONPATH:+:$PYTHONPATH}"\n'
         "export PYTHONPATH\n",
         "",
     )
     problems = check_definition.check(image)
     assert any(
-        "beerus-ui" in problem and "/opt/beerus" in problem
+        "fenrir-ui" in problem and "/opt/fenrir" in problem
         for problem in problems
     )
 
 
 def test_check_catches_a_ui_client_with_a_wrong_python_path(tmp_path):
     """F-05, wrong-path form: the path is set and exported,
-    but it does not contain the baked app root /opt/beerus."""
+    but it does not contain the baked app root /opt/fenrir."""
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_ui_client(
-        image, 'PYTHONPATH="/opt/beerus', 'PYTHONPATH="/opt/elsewhere'
+        image, 'PYTHONPATH="/opt/fenrir', 'PYTHONPATH="/opt/elsewhere'
     )
     problems = check_definition.check(image)
     assert any(
-        "beerus-ui" in problem and "/opt/beerus" in problem
+        "fenrir-ui" in problem and "/opt/fenrir" in problem
         for problem in problems
     )
 
@@ -3942,7 +3942,7 @@ def test_check_catches_a_ui_client_that_never_exports_its_path(tmp_path):
     _mutate_ui_client(image, "export PYTHONPATH\n", "")
     problems = check_definition.check(image)
     assert any(
-        "beerus-ui" in problem and "never exports" in problem
+        "fenrir-ui" in problem and "never exports" in problem
         for problem in problems
     )
 
@@ -3956,9 +3956,9 @@ def test_check_catches_a_ui_client_that_runs_the_text_module_first(
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_ui_client(
         image,
-        'exec python3 -m beerus.bootui "$@"',
-        '( exec python3 -m beerus "$@" )\n'
-        'exec python3 -m beerus.bootui "$@"',
+        'exec python3 -m fenrir.bootui "$@"',
+        '( exec python3 -m fenrir "$@" )\n'
+        'exec python3 -m fenrir.bootui "$@"',
     )
     problems = check_definition.check(image)
     assert any("exactly one" in problem for problem in problems)
@@ -3972,9 +3972,9 @@ def test_check_catches_a_ui_client_with_a_command_before_the_exec(
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_ui_client(
         image,
-        'exec python3 -m beerus.bootui "$@"',
-        'python3 -m beerus "$@"\n'
-        'exec python3 -m beerus.bootui "$@"',
+        'exec python3 -m fenrir.bootui "$@"',
+        'python3 -m fenrir "$@"\n'
+        'exec python3 -m fenrir.bootui "$@"',
     )
     problems = check_definition.check(image)
     assert any("exactly one" in problem for problem in problems)
@@ -3989,8 +3989,8 @@ def test_check_catches_a_ui_client_with_a_command_after_the_exec(
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_ui_client(
         image,
-        'exec python3 -m beerus.bootui "$@"\n',
-        'exec python3 -m beerus.bootui "$@"\necho done\n',
+        'exec python3 -m fenrir.bootui "$@"\n',
+        'exec python3 -m fenrir.bootui "$@"\necho done\n',
     )
     problems = check_definition.check(image)
     assert any("exactly one" in problem for problem in problems)
@@ -4001,12 +4001,12 @@ def test_check_catches_a_hook_without_the_bootui_proof(tmp_path):
     in the hook's established form — a missing proof means an
     image could ship with no graphical session in it."""
     _repo, image = _copy_definition_tree(tmp_path)
-    hook = image / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image / "config/hooks/live/0900-fenrir.hook.chroot"
     text = hook.read_text(encoding="utf-8")
     block = (
-        "if [ ! -f /opt/beerus/beerus/bootui/app.py ]; then\n"
-        '  echo "beerus hook: /opt/beerus/beerus/bootui/app.py is missing." >&2\n'
-        '  echo "beerus hook: staging did not run — build through image/build.sh, which stages first." >&2\n'
+        "if [ ! -f /opt/fenrir/fenrir/bootui/app.py ]; then\n"
+        '  echo "fenrir hook: /opt/fenrir/fenrir/bootui/app.py is missing." >&2\n'
+        '  echo "fenrir hook: staging did not run — build through image/build.sh, which stages first." >&2\n'
         "  exit 1\n"
         "fi\n\n"
     )
@@ -4022,10 +4022,10 @@ def test_check_catches_a_hook_without_the_bootui_proof(tmp_path):
 # ------------------------------------------------------------------
 
 _STATUS_GUARDS = (
-    '  if [ "$beerus_status" -eq 0 ]; then\n'
+    '  if [ "$fenrir_status" -eq 0 ]; then\n'
     "    exit 0\n"
     "  fi\n"
-    '  if [ "$beerus_status" -eq 2 ]; then\n'
+    '  if [ "$fenrir_status" -eq 2 ]; then\n'
     "    exit 2\n"
     "  fi\n"
 )
@@ -4035,15 +4035,15 @@ def test_check_catches_a_status_variable_reassigned_after_capture(
     tmp_path,
 ):
     """Re-audit R-01 (mutation v04c): a second assignment to
-    the captured variable (``beerus_status=0``) after the
+    the captured variable (``fenrir_status=0``) after the
     capture replaces the graphical session's real outcome
     with a made-up one — refusal and failure alike would read
     as success. The variable must be assigned exactly once."""
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_launcher(
         image,
-        "  beerus_status=$?\n",
-        "  beerus_status=$?\n  beerus_status=0\n",
+        "  fenrir_status=$?\n",
+        "  fenrir_status=$?\n  fenrir_status=0\n",
     )
     problems = check_definition.check(image)
     assert any("more than once" in problem for problem in problems)
@@ -4057,11 +4057,11 @@ def test_check_catches_a_capture_separated_from_startx(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_launcher(
         image,
-        "startx /usr/local/bin/beerus-ui -- :0 vt1 -keeptty\n"
-        "  beerus_status=$?\n",
-        "startx /usr/local/bin/beerus-ui -- :0 vt1 -keeptty\n"
+        "startx /usr/local/bin/fenrir-ui -- :0 vt1 -keeptty\n"
+        "  fenrir_status=$?\n",
+        "startx /usr/local/bin/fenrir-ui -- :0 vt1 -keeptty\n"
         "  echo starting\n"
-        "  beerus_status=$?\n",
+        "  fenrir_status=$?\n",
     )
     problems = check_definition.check(image)
     assert any(
@@ -4073,7 +4073,7 @@ def test_check_catches_a_literal_status_assignment(tmp_path):
     """Re-audit R-01: a "capture" assigned a literal instead
     of $? holds a made-up outcome from the start."""
     _repo, image = _copy_definition_tree(tmp_path)
-    _mutate_launcher(image, "beerus_status=$?", "beerus_status=0")
+    _mutate_launcher(image, "fenrir_status=$?", "fenrir_status=0")
     problems = check_definition.check(image)
     assert any("does not capture" in problem for problem in problems)
 
@@ -4087,9 +4087,9 @@ def test_check_catches_a_function_wrapped_startx(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_launcher(
         image,
-        "  startx /usr/local/bin/beerus-ui -- :0 vt1 -keeptty\n",
+        "  startx /usr/local/bin/fenrir-ui -- :0 vt1 -keeptty\n",
         "  run_gui() {\n"
-        "    startx /usr/local/bin/beerus-ui -- :0 vt1 -keeptty\n"
+        "    startx /usr/local/bin/fenrir-ui -- :0 vt1 -keeptty\n"
         "    echo started\n"
         "  }\n"
         "  run_gui\n",
@@ -4107,8 +4107,8 @@ def test_check_catches_a_subshell_startx(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_launcher(
         image,
-        "  startx /usr/local/bin/beerus-ui -- :0 vt1 -keeptty\n",
-        "  ( startx /usr/local/bin/beerus-ui -- :0 vt1 -keeptty )\n",
+        "  startx /usr/local/bin/fenrir-ui -- :0 vt1 -keeptty\n",
+        "  ( startx /usr/local/bin/fenrir-ui -- :0 vt1 -keeptty )\n",
     )
     problems = check_definition.check(image)
     assert any("subshell" in problem for problem in problems)
@@ -4117,14 +4117,14 @@ def test_check_catches_a_subshell_startx(tmp_path):
 def test_check_catches_a_backquote_substitution_in_the_launcher(
     tmp_path,
 ):
-    """Strict grammar (R-05's class, in beerus-live): command
+    """Strict grammar (R-05's class, in fenrir-live): command
     substitution anywhere in a start script is refused,
     backquote spelling included."""
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_launcher(
         image,
-        "  beerus_status=$?\n",
-        "  beerus_status=$?\n  STAMP=`date`\n",
+        "  fenrir_status=$?\n",
+        "  fenrir_status=$?\n  STAMP=`date`\n",
     )
     problems = check_definition.check(image)
     assert any(
@@ -4139,7 +4139,7 @@ def test_check_catches_a_case_statement_in_the_launcher(tmp_path):
     _mutate_launcher(
         image,
         _STATUS_GUARDS,
-        '  case "$beerus_status" in\n'
+        '  case "$fenrir_status" in\n'
         "    0) exit 0 ;;\n"
         "    2) exit 2 ;;\n"
         "  esac\n",
@@ -4159,13 +4159,13 @@ def test_check_catches_an_exit_two_in_a_dead_inner_branch(tmp_path):
     _mutate_launcher(
         image,
         _STATUS_GUARDS,
-        '  if [ "$beerus_status" -eq 0 ]; then\n'
+        '  if [ "$fenrir_status" -eq 0 ]; then\n'
         "    exit 0\n"
         "  fi\n"
-        '  if [ "$beerus_status" -eq 2 ]; then\n'
+        '  if [ "$fenrir_status" -eq 2 ]; then\n'
         "    echo refused\n"
         "  else\n"
-        '    if [ "$beerus_status" -eq 2 ]; then\n'
+        '    if [ "$fenrir_status" -eq 2 ]; then\n'
         "      exit 2\n"
         "    fi\n"
         "  fi\n",
@@ -4184,9 +4184,9 @@ def test_check_catches_an_exit_two_bound_to_the_wrong_elif_code(
     _mutate_launcher(
         image,
         _STATUS_GUARDS,
-        '  if [ "$beerus_status" -eq 0 ]; then\n'
+        '  if [ "$fenrir_status" -eq 0 ]; then\n'
         "    exit 0\n"
-        '  elif [ "$beerus_status" -eq 1 ]; then\n'
+        '  elif [ "$fenrir_status" -eq 1 ]; then\n'
         "    exit 2\n"
         "  fi\n",
     )
@@ -4204,9 +4204,9 @@ def test_check_catches_an_exit_two_in_the_else_of_an_elif_chain(
     _mutate_launcher(
         image,
         _STATUS_GUARDS,
-        '  if [ "$beerus_status" -eq 0 ]; then\n'
+        '  if [ "$fenrir_status" -eq 0 ]; then\n'
         "    exit 0\n"
-        '  elif [ "$beerus_status" -eq 2 ]; then\n'
+        '  elif [ "$fenrir_status" -eq 2 ]; then\n'
         "    echo refused\n"
         "  else\n"
         "    exit 2\n"
@@ -4227,8 +4227,8 @@ def test_check_catches_a_chained_exit_bound_to_the_wrong_code(
     _mutate_launcher(
         image,
         _STATUS_GUARDS,
-        '  [ "$beerus_status" -eq 0 ] && exit 2\n'
-        '  if [ "$beerus_status" -eq 0 ]; then\n'
+        '  [ "$fenrir_status" -eq 0 ] && exit 2\n'
+        '  if [ "$fenrir_status" -eq 0 ]; then\n'
         "    exit 0\n"
         "  fi\n",
     )
@@ -4246,9 +4246,9 @@ def test_check_catches_a_chained_exit_behind_an_unrelated_command(
     _mutate_launcher(
         image,
         _STATUS_GUARDS,
-        '  [ "$beerus_status" -eq 0 ]\n'
+        '  [ "$fenrir_status" -eq 0 ]\n'
         "  echo hi && exit 0\n"
-        '  if [ "$beerus_status" -eq 2 ]; then\n'
+        '  if [ "$fenrir_status" -eq 2 ]; then\n'
         "    exit 2\n"
         "  fi\n",
     )
@@ -4262,7 +4262,7 @@ def test_check_catches_exits_bound_to_a_different_variable(tmp_path):
     session's outcome."""
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_launcher(
-        image, '"$beerus_status" -eq', '"$other_status" -eq'
+        image, '"$fenrir_status" -eq', '"$other_status" -eq'
     )
     problems = check_definition.check(image)
     assert any("does not exit 0" in problem for problem in problems)
@@ -4285,12 +4285,12 @@ def test_check_catches_a_fallback_exec_in_the_else_branch(tmp_path):
     )
     text = text.replace(
         _STATUS_GUARDS,
-        '  if [ "$beerus_status" -eq 0 ]; then\n'
+        '  if [ "$fenrir_status" -eq 0 ]; then\n'
         "    exit 0\n"
         "  else\n"
-        '    exec python3 -m beerus "$@"\n'
+        '    exec python3 -m fenrir "$@"\n'
         "  fi\n"
-        '  if [ "$beerus_status" -eq 2 ]; then\n'
+        '  if [ "$fenrir_status" -eq 2 ]; then\n'
         "    exit 2\n"
         "  fi\n",
     )
@@ -4312,12 +4312,12 @@ def test_check_catches_a_fallback_exec_that_preempts_the_refusal_guard(
     _mutate_launcher(
         image,
         _STATUS_GUARDS,
-        '  if [ "$beerus_status" -eq 0 ]; then\n'
+        '  if [ "$fenrir_status" -eq 0 ]; then\n'
         "    exit 0\n"
         "  else\n"
-        '    exec python3 -m beerus "$@"\n'
+        '    exec python3 -m fenrir "$@"\n'
         "  fi\n"
-        '  if [ "$beerus_status" -eq 2 ]; then\n'
+        '  if [ "$fenrir_status" -eq 2 ]; then\n'
         "    exit 2\n"
         "  fi\n",
     )
@@ -4335,7 +4335,7 @@ def test_check_catches_notices_inside_a_status_branch(tmp_path):
     _mutate_launcher(
         image,
         _NOTICE_1 + _NOTICE_2,
-        'if [ "$beerus_status" -eq 1 ]; then\n'
+        'if [ "$fenrir_status" -eq 1 ]; then\n'
         + _NOTICE_1
         + _NOTICE_2
         + "fi\n",
@@ -4361,15 +4361,15 @@ def test_check_catches_notices_inside_an_unrelated_branch(tmp_path):
 
 def test_check_catches_a_ui_pythonpath_built_by_substitution(tmp_path):
     """Re-audit R-05 (mutation w04d): a command substitution
-    appended to a valid PYTHONPATH component in beerus-ui —
+    appended to a valid PYTHONPATH component in fenrir-ui —
     inside the quoted value, where the segmenter never splits
     it. It would run a second, arbitrary command inside the
     client whose whole checked shape is one command."""
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_ui_client(
         image,
-        'PYTHONPATH="/opt/beerus${PYTHONPATH:+:$PYTHONPATH}"',
-        'PYTHONPATH="/opt/beerus:$(touch /tmp/beerus-marker)"',
+        'PYTHONPATH="/opt/fenrir${PYTHONPATH:+:$PYTHONPATH}"',
+        'PYTHONPATH="/opt/fenrir:$(touch /tmp/fenrir-marker)"',
     )
     problems = check_definition.check(image)
     assert any(
@@ -4386,8 +4386,8 @@ def test_check_catches_a_ui_pythonpath_from_another_variable(tmp_path):
     _repo, image = _copy_definition_tree(tmp_path)
     _mutate_ui_client(
         image,
-        'PYTHONPATH="/opt/beerus${PYTHONPATH:+:$PYTHONPATH}"',
-        'PYTHONPATH="/opt/beerus:$HOME/beerus"',
+        'PYTHONPATH="/opt/fenrir${PYTHONPATH:+:$PYTHONPATH}"',
+        'PYTHONPATH="/opt/fenrir:$HOME/fenrir"',
     )
     problems = check_definition.check(image)
     assert any(
@@ -4404,8 +4404,8 @@ def test_check_accepts_guards_written_as_and_chains(tmp_path):
     _mutate_launcher(
         image,
         _STATUS_GUARDS,
-        '  [ "$beerus_status" -eq 0 ] && exit 0\n'
-        '  [ "$beerus_status" -eq 2 ] && exit 2\n',
+        '  [ "$fenrir_status" -eq 0 ] && exit 0\n'
+        '  [ "$fenrir_status" -eq 2 ] && exit 2\n',
     )
     problems = check_definition.check(image)
     assert problems == []
@@ -4418,9 +4418,9 @@ def test_check_accepts_guards_written_as_an_elif_chain(tmp_path):
     _mutate_launcher(
         image,
         _STATUS_GUARDS,
-        '  if [ "$beerus_status" -eq 0 ]; then\n'
+        '  if [ "$fenrir_status" -eq 0 ]; then\n'
         "    exit 0\n"
-        '  elif [ "$beerus_status" -eq 2 ]; then\n'
+        '  elif [ "$fenrir_status" -eq 2 ]; then\n'
         "    exit 2\n"
         "  fi\n",
     )
@@ -4438,10 +4438,10 @@ def test_check_accepts_a_guard_nested_in_the_other_codes_else(
     _mutate_launcher(
         image,
         _STATUS_GUARDS,
-        '  if [ "$beerus_status" -eq 2 ]; then\n'
+        '  if [ "$fenrir_status" -eq 2 ]; then\n'
         "    exit 2\n"
         "  else\n"
-        '    if [ "$beerus_status" -eq 0 ]; then\n'
+        '    if [ "$fenrir_status" -eq 0 ]; then\n'
         "      exit 0\n"
         "    fi\n"
         "  fi\n",
@@ -4460,15 +4460,15 @@ def test_check_accepts_a_bare_and_chain_launcher(tmp_path):
     launcher = image / _LAUNCHER
     launcher.write_text(
         "#!/bin/sh\n"
-        'PYTHONPATH="/opt/beerus${PYTHONPATH:+:$PYTHONPATH}"\n'
+        'PYTHONPATH="/opt/fenrir${PYTHONPATH:+:$PYTHONPATH}"\n'
         "export PYTHONPATH\n"
-        "startx /usr/local/bin/beerus-ui -- :0 vt1 -keeptty\n"
+        "startx /usr/local/bin/fenrir-ui -- :0 vt1 -keeptty\n"
         "s=$?\n"
         '[ "$s" -eq 0 ] && exit 0\n'
         '[ "$s" -eq 2 ] && exit 2\n'
         + _NOTICE_1
         + _NOTICE_2
-        + 'exec python3 -m beerus "$@"\n',
+        + 'exec python3 -m fenrir "$@"\n',
         encoding="utf-8",
     )
     problems = check_definition.check(image)

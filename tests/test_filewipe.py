@@ -1,4 +1,4 @@
-"""Tests for file, folder, and free-space wiping (beerus.filewipe).
+"""Tests for file, folder, and free-space wiping (fenrir.filewipe).
 
 The safety invariants under test, in the owner's words: the
 selected files' DATA is destroyed — overwritten in full and read
@@ -15,9 +15,9 @@ import os
 
 import pytest
 
-from beerus.certificate import CertificateError
-from beerus.errors import TokenError
-from beerus.filewipe import (
+from fenrir.certificate import CertificateError
+from fenrir.errors import TokenError
+from fenrir.filewipe import (
     FAILED,
     LINK_LEFT,
     LINK_REMOVED,
@@ -126,7 +126,7 @@ def test_symlink_escape_never_expands_scope(tmp_path):
     assert outside.read_bytes() == DATA
     outcomes = {o.path: o for o in result.outcomes}
     assert outcomes[str(folder / "real.txt")].status == WIPED_VERIFIED
-    from beerus.filewipe import LINK_REMOVED
+    from fenrir.filewipe import LINK_REMOVED
 
     assert outcomes[str(folder / "escape-link")].status == LINK_REMOVED
     assert outcomes[str(folder / "dir-link")].status == LINK_REMOVED
@@ -199,7 +199,7 @@ def test_files_are_wiped_verified_then_removed(tmp_path):
     assert verify_file_result_authentic(result)
     assert result.wiped_verified == 3
     assert result.failed == 0
-    from beerus.methods import OVERWRITE_PASSES
+    from fenrir.methods import OVERWRITE_PASSES
 
     assert result.total_bytes_written == (
         (len(DATA) + len(DATA) * 4 + len(DATA)) * len(OVERWRITE_PASSES)
@@ -358,7 +358,7 @@ def test_link_replaced_by_another_link_is_left_alone(tmp_path):
 
 def test_result_authenticity_guards_wrong_types():
     # Re-audit N2: the sibling verify functions get the same
-    # isinstance discipline as beerus.verify.
+    # isinstance discipline as fenrir.verify.
     assert verify_file_result_authentic(None) is False
     assert verify_file_result_authentic(object()) is False
     assert verify_free_space_result_authentic("x") is False
@@ -389,14 +389,14 @@ def test_free_space_fills_verifies_and_leaves_live_files(tmp_path):
     live, scope, result = _free_space_run(tmp_path)
     assert verify_free_space_result_authentic(result)
     assert result.ok is True
-    from beerus.methods import OVERWRITE_PASSES
+    from fenrir.methods import OVERWRITE_PASSES
 
     assert result.bytes_filled == 23 * MIB
     assert result.passes_completed == len(OVERWRITE_PASSES)
     assert result.bytes_checked > 0
     assert live.read_bytes() == b"important live data" * 100
     # The filler folder is gone afterwards.
-    assert not (tmp_path / "Beerus free-space wipe").exists()
+    assert not (tmp_path / "Fenrir free-space wipe").exists()
 
 
 def test_free_space_scope_text_announces_margin_and_discloses(tmp_path):
@@ -640,9 +640,9 @@ def test_free_space_shortfall_is_not_reported_complete(tmp_path):
 def test_free_space_refuses_a_foreign_filler_folder(tmp_path):
     # M6: a pre-existing filler folder holding a user's file is
     # refused — its contents are never adopted or deleted.
-    from beerus.errors import WipeFailedError
+    from fenrir.errors import WipeFailedError
 
-    filler_dir = tmp_path / "Beerus free-space wipe"
+    filler_dir = tmp_path / "Fenrir free-space wipe"
     filler_dir.mkdir()
     user_file = write(filler_dir / "filler-0001.bin", b"USER DATA")
     scope = build_free_space_scope(
@@ -661,13 +661,13 @@ def test_free_space_refuses_a_foreign_filler_folder(tmp_path):
 def test_free_space_refuses_a_symlinked_filler_folder(tmp_path):
     # M6: a filler folder that is a link would relocate every
     # write to another volume. Refused before anything is written.
-    from beerus.errors import WipeFailedError
+    from fenrir.errors import WipeFailedError
 
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     volume = tmp_path / "volume"
     volume.mkdir()
-    os.symlink(elsewhere, volume / "Beerus free-space wipe",
+    os.symlink(elsewhere, volume / "Fenrir free-space wipe",
                target_is_directory=True)
     scope = build_free_space_scope(
         volume, free_bytes_probe=lambda p: 24 * MIB, reserve_bytes=MIB
@@ -948,7 +948,7 @@ def test_write_file_report_never_overwrites_an_existing_file(
 
     day = _dt.now().strftime("%Y%m%d")
     sentinel = (
-        out_dir / f"beerus-{report.kind}-{day}-{report.record_id}.html"
+        out_dir / f"fenrir-{report.kind}-{day}-{report.record_id}.html"
     )
     sentinel.write_text("SENTINEL — an earlier record", encoding="utf-8")
     monkeypatch.setattr(

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from beerus.errors import MethodUnavailableError, UnidentifiableDriveError
-from beerus.inventory import DriveClass
-from beerus.methods import OVERWRITE_PASSES, MethodKind, select_plan
-from beerus.progress import EventKind, ProgressEvent
+from fenrir.errors import MethodUnavailableError, UnidentifiableDriveError
+from fenrir.inventory import DriveClass
+from fenrir.methods import OVERWRITE_PASSES, MethodKind, select_plan
+from fenrir.progress import EventKind, ProgressEvent
 from conftest import make_drive, make_nvme, make_ssd, make_unidentifiable
 
 

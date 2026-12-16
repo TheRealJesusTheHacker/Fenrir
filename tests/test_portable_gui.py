@@ -1,4 +1,4 @@
-"""GUI tests for Beerus Portable, run offscreen.
+"""GUI tests for Fenrir Portable, run offscreen.
 
 The full gate flow is driven through the real widgets against
 synthetic targets: a small regular file stands in for a drive,
@@ -24,13 +24,13 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from beerus.engine import WipeEngine  # noqa: E402
-from beerus.executor import FileExecutor, RealExecutor  # noqa: E402
-from beerus.gates import GateAuthority  # noqa: E402
-from beerus.inventory import DriveClass  # noqa: E402
-from beerus.verify import FileSurfaceReader, WipeVerifier  # noqa: E402
-from beerus_portable.app import MainWindow  # noqa: E402
-from beerus_portable.windows_inventory import (  # noqa: E402
+from fenrir.engine import WipeEngine  # noqa: E402
+from fenrir.executor import FileExecutor, RealExecutor  # noqa: E402
+from fenrir.gates import GateAuthority  # noqa: E402
+from fenrir.inventory import DriveClass  # noqa: E402
+from fenrir.verify import FileSurfaceReader, WipeVerifier  # noqa: E402
+from fenrir_portable.app import MainWindow  # noqa: E402
+from fenrir_portable.windows_inventory import (  # noqa: E402
     OWN_DRIVE_MESSAGE,
     SYSTEM_DRIVE_MESSAGE,
     PortableDriveContext,
@@ -268,8 +268,8 @@ def test_start_needs_an_operator_name(qapp, device_file, documents_dir):
 # Files & folders mode
 # ---------------------------------------------------------------------
 
-from beerus import filewipe  # noqa: E402
-from beerus.filewipe import (  # noqa: E402
+from fenrir import filewipe  # noqa: E402
+from fenrir.filewipe import (  # noqa: E402
     FileGateAuthority,
     FileWipeEngine,
     FreeSpaceEngine,
@@ -312,7 +312,7 @@ def test_files_mode_full_flow(qapp, tmp_path, documents_dir):
     wait_for_page(window, window.page_result)
     assert not target.exists()
     assert window.verdict_label.text() == "FILE WIPE COMPLETE"
-    reports = list((documents_dir / "reports").glob("beerus-file-wipe-report-*.html"))
+    reports = list((documents_dir / "reports").glob("fenrir-file-wipe-report-*.html"))
     assert len(reports) == 1
     html = reports[0].read_text(encoding="utf-8")
     assert "File Wipe Report" in html
@@ -379,7 +379,7 @@ def test_files_mode_locked_file_reported_in_result(
     assert "FAILED" in window.verification_view.toPlainText()
     assert "locked" in window.verification_view.toPlainText()
     assert target.read_bytes() == b"in use" * 40
-    reports = list((documents_dir / "reports").glob("beerus-file-wipe-report-*.html"))
+    reports = list((documents_dir / "reports").glob("fenrir-file-wipe-report-*.html"))
     assert len(reports) == 1
 
 
@@ -448,8 +448,8 @@ def test_free_space_mode_full_flow(qapp, tmp_path, documents_dir, monkeypatch):
     wait_for_page(window, window.page_result)
     assert window.verdict_label.text() == "FREE-SPACE WIPE COMPLETE"
     assert live.read_bytes() == b"important live data" * 100
-    assert not (tmp_path / "Beerus free-space wipe").exists()
-    reports = list((documents_dir / "reports").glob("beerus-free-space-report-*.html"))
+    assert not (tmp_path / "Fenrir free-space wipe").exists()
+    reports = list((documents_dir / "reports").glob("fenrir-free-space-report-*.html"))
     assert len(reports) == 1
 
 
@@ -651,9 +651,9 @@ def test_progress_bar_survives_real_drive_sizes(qapp, device_file, documents_dir
     # busy spinner on real hardware; the suite's 8 MiB fakes
     # never reached the limit. The bar now renders the event's
     # own percentage (derived from the real counters by
-    # beerus.progress) in tenth-percent steps over 0..1000,
+    # fenrir.progress) in tenth-percent steps over 0..1000,
     # the same treatment the boot UI gives the same events.
-    from beerus.progress import EventKind, ProgressEvent
+    from fenrir.progress import EventKind, ProgressEvent
 
     window = verified_window(device_file, documents_dir)
     huge_total = 8 * 1024 * 1024 * 1024 * 1024  # 8 TiB

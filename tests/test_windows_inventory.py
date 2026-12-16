@@ -1,4 +1,4 @@
-"""Tests for the Windows inventory seam of Beerus Portable.
+"""Tests for the Windows inventory seam of Fenrir Portable.
 
 Everything here runs on recorded-shape PowerShell JSON. No test
 touches a live machine, a real disk, or PowerShell itself.
@@ -10,9 +10,9 @@ import json
 
 import pytest
 
-from beerus.errors import BeerusError
-from beerus.inventory import DriveClass
-from beerus_portable.windows_inventory import (
+from fenrir.errors import FenrirError
+from fenrir.inventory import DriveClass
+from fenrir_portable.windows_inventory import (
     DISKS_SCRIPT,
     OWN_DRIVE_MESSAGE,
     PARTITIONS_SCRIPT,
@@ -81,7 +81,7 @@ def test_unidentifiable_system_drive_refuses_the_inventory():
     # an ordinary target somewhere. The parse refuses outright.
     disks = disks_json(physical_disk(0))
     parts = parts_json(partition(0, "D"))  # no C: anywhere
-    with pytest.raises(BeerusError):
+    with pytest.raises(FenrirError):
         parse_windows_inventory(disks, parts, system_letter="C")
 
 
@@ -145,9 +145,9 @@ def test_padded_serial_is_canonicalized():
 
 
 def test_malformed_json_is_a_plain_refusal():
-    with pytest.raises(BeerusError):
+    with pytest.raises(FenrirError):
         parse_windows_inventory("{not json", "[]")
-    with pytest.raises(BeerusError):
+    with pytest.raises(FenrirError):
         parse_windows_inventory("[]", "{not json")
 
 
@@ -191,7 +191,7 @@ def test_portable_assessment_defers_to_engine_rules():
     # A USB drive that is NOT the app's own (not boot-marked) is
     # still refused — by the engine's method rules, reached through
     # the deferral, not by the portable layer.
-    from beerus.inventory import Drive, DriveClass
+    from fenrir.inventory import Drive, DriveClass
 
     plain_usb = Drive(
         device_path="\\\\.\\PhysicalDrive9",
@@ -221,7 +221,7 @@ def test_enumerator_uses_both_queries_and_refreshes_context():
         return parts_json(partition(0, "C"), partition(1, "F"))
 
     enumerator = WindowsDriveEnumerator(
-        runner=runner, system_letter="C", app_path="F:\\Beerus\\Beerus.exe"
+        runner=runner, system_letter="C", app_path="F:\\Fenrir\\Fenrir.exe"
     )
     drives = enumerator()
     assert [d.is_boot for d in drives] == [True, True]
@@ -237,9 +237,9 @@ def test_enumerator_failure_is_a_plain_error():
         raise RuntimeError("powershell exploded")
 
     enumerator = WindowsDriveEnumerator(
-        runner=runner, system_letter="C", app_path="C:\\app\\Beerus.exe"
+        runner=runner, system_letter="C", app_path="C:\\app\\Fenrir.exe"
     )
-    with pytest.raises(BeerusError):
+    with pytest.raises(FenrirError):
         enumerator()
 
 
@@ -280,7 +280,7 @@ def test_default_runner_bounds_powershell_and_decodes_utf8(monkeypatch):
     # machine's locale code page.
     import subprocess
 
-    import beerus_portable.windows_inventory as wi
+    import fenrir_portable.windows_inventory as wi
 
     seen = {}
 
@@ -302,30 +302,30 @@ def test_default_runner_bounds_powershell_and_decodes_utf8(monkeypatch):
     assert "UTF8" in PARTITIONS_SCRIPT
 
 
-def test_default_runner_timeout_is_a_plain_beerus_error(monkeypatch):
+def test_default_runner_timeout_is_a_plain_fenrir_error(monkeypatch):
     import subprocess
 
-    import beerus_portable.windows_inventory as wi
+    import fenrir_portable.windows_inventory as wi
 
     def slow_run(argv, **kwargs):
         raise subprocess.TimeoutExpired(cmd="powershell", timeout=1)
 
     monkeypatch.setattr(subprocess, "run", slow_run)
-    with pytest.raises(BeerusError) as excinfo:
+    with pytest.raises(FenrirError) as excinfo:
         wi._default_runner(DISKS_SCRIPT)
     assert "too long" in str(excinfo.value)
 
 
-def test_default_runner_missing_powershell_is_a_plain_beerus_error(
+def test_default_runner_missing_powershell_is_a_plain_fenrir_error(
     monkeypatch,
 ):
     import subprocess
 
-    import beerus_portable.windows_inventory as wi
+    import fenrir_portable.windows_inventory as wi
 
     def missing_run(argv, **kwargs):
         raise FileNotFoundError("powershell not found")
 
     monkeypatch.setattr(subprocess, "run", missing_run)
-    with pytest.raises(BeerusError):
+    with pytest.raises(FenrirError):
         wi._default_runner(DISKS_SCRIPT)

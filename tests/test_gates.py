@@ -10,7 +10,7 @@ import dataclasses
 
 import pytest
 
-from beerus.errors import (
+from fenrir.errors import (
     BootDeviceError,
     ConfirmationError,
     GateError,
@@ -19,14 +19,14 @@ from beerus.errors import (
     TokenError,
     UnidentifiableDriveError,
 )
-from beerus.gates import (
+from fenrir.gates import (
     GateAuthority,
     GateSession,
     GateStage,
     build_scope_text,
     scope_hash_for,
 )
-from beerus.methods import PassSpec, select_plan
+from fenrir.methods import PassSpec, select_plan
 from conftest import make_boot_drive, make_drive, make_nvme, make_unidentifiable
 
 

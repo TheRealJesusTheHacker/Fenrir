@@ -6,8 +6,8 @@ import subprocess
 
 import pytest
 
-from beerus.errors import BeerusError
-from beerus.inventory import (
+from fenrir.errors import FenrirError
+from fenrir.inventory import (
     LSBLK_ARGV,
     Drive,
     DriveClass,
@@ -250,11 +250,11 @@ def test_enumerate_drives_with_fake_runner():
     assert drives[1].drive_class is DriveClass.NVME
 
 
-def test_enumerate_runner_failure_wrapped_as_plain_beerus_error():
+def test_enumerate_runner_failure_wrapped_as_plain_fenrir_error():
     def bad_runner(argv):
         raise subprocess.CalledProcessError(1, argv)
 
-    with pytest.raises(BeerusError) as excinfo:
+    with pytest.raises(FenrirError) as excinfo:
         enumerate_drives(runner=bad_runner)
     assert not isinstance(excinfo.value, subprocess.CalledProcessError)
     assert "could not read the list of drives" in str(excinfo.value)

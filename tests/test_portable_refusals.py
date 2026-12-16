@@ -1,4 +1,4 @@
-"""Engine-level refusal proofs for Beerus Portable.
+"""Engine-level refusal proofs for Fenrir Portable.
 
 The GUI's greyed rows are presentation. These tests prove the
 protection does not depend on presentation: the engine and the
@@ -11,11 +11,11 @@ from __future__ import annotations
 
 import pytest
 
-from beerus.engine import WipeEngine
-from beerus.errors import BootDeviceError, ExecutorNotArmedError
-from beerus.executor import RealExecutor
-from beerus.gates import GateAuthority
-from beerus.methods import select_plan
+from fenrir.engine import WipeEngine
+from fenrir.errors import BootDeviceError, ExecutorNotArmedError
+from fenrir.executor import RealExecutor
+from fenrir.gates import GateAuthority
+from fenrir.methods import select_plan
 from conftest import make_boot_drive, make_drive
 
 
@@ -30,7 +30,7 @@ def _confirmed_token(drive):
 def test_gates_refuse_a_boot_marked_drive():
     # On a live Windows system both the system drive and the
     # app's own drive arrive marked is_boot (see
-    # beerus_portable.windows_inventory); the gate refuses either
+    # fenrir_portable.windows_inventory); the gate refuses either
     # before a session can even start.
     authority = GateAuthority()
     drive = make_boot_drive()

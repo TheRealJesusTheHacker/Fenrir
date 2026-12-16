@@ -12,13 +12,13 @@ import dataclasses
 
 import pytest
 
-from beerus.engine import WipeEngine
-from beerus.errors import UnsafeTargetError
-from beerus.executor import FileExecutor
-from beerus.gates import GateAuthority
-from beerus.methods import MethodKind, PassSpec, WipePlan, WipeStep, select_plan
-from beerus.progress import EventKind
-from beerus.verify import (
+from fenrir.engine import WipeEngine
+from fenrir.errors import UnsafeTargetError
+from fenrir.executor import FileExecutor
+from fenrir.gates import GateAuthority
+from fenrir.methods import MethodKind, PassSpec, WipePlan, WipeStep, select_plan
+from fenrir.progress import EventKind
+from fenrir.verify import (
     DeviceSurfaceReader,
     FileSurfaceReader,
     VerificationResult,
