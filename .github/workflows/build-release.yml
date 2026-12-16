@@ -1,11 +1,11 @@
 name: build-release
 
-# Builds Beerus Portable when a release is published:
-#   * checks the release tag against beerus.__version__ (a vX.Y.Z
+# Builds Fenrir Portable when a release is published:
+#   * checks the release tag against fenrir.__version__ (a vX.Y.Z
 #     tag that disagrees with the code never ships)
 #   * runs the full test suite (GUI tests run offscreen)
 #   * builds the portable edition with PyInstaller — a one-folder
-#     build from packaging/Beerus.spec (Beerus.exe plus its
+#     build from packaging/Fenrir.spec (Fenrir.exe plus its
 #     runtime libraries in one folder; no install, no Python on
 #     the target machine)
 #   * greps the PyInstaller warn file for PySide6 — a build that
@@ -13,7 +13,7 @@ name: build-release
 #     user's machine
 #   * smoke-tests the staged portable exe (starts it offscreen;
 #     a GUI that dies on launch fails the run)
-#   * zips the portable folder as BeerusPortable.zip, writes
+#   * zips the portable folder as FenrirPortable.zip, writes
 #     SHA256SUMS.txt covering it, and attaches both to the release
 #
 # workflow_dispatch runs the same pipeline as a dry run (tests,
@@ -52,14 +52,14 @@ jobs:
         if: github.event_name == 'release'
         run: |
           $tag = "${{ github.ref_name }}"
-          $init = Get-Content beerus/__init__.py -Raw
+          $init = Get-Content fenrir/__init__.py -Raw
           if ($init -notmatch '__version__\s*=\s*"([^"]+)"') {
-            Write-Host "Could not read __version__ from beerus/__init__.py."
+            Write-Host "Could not read __version__ from fenrir/__init__.py."
             exit 1
           }
           $code = $Matches[1]
           if ("v$code" -ne $tag) {
-            Write-Host "Release tag '$tag' does not match beerus.__version__ '$code' (expected tag 'v$code')."
+            Write-Host "Release tag '$tag' does not match fenrir.__version__ '$code' (expected tag 'v$code')."
             exit 1
           }
           # The same version lives in three places; all three
@@ -71,15 +71,15 @@ jobs:
             exit 1
           }
           if ($Matches[1] -ne $code) {
-            Write-Host "pyproject.toml version '$($Matches[1])' does not match beerus.__version__ '$code'."
+            Write-Host "pyproject.toml version '$($Matches[1])' does not match fenrir.__version__ '$code'."
             exit 1
           }
-          $spec = Get-Content packaging/Beerus.spec -Raw
+          $spec = Get-Content packaging/Fenrir.spec -Raw
           if ($spec -notmatch [regex]::Escape("`"FileVersion`", `"$code.0`"")) {
-            Write-Host "packaging/Beerus.spec FileVersion does not match '$code.0'."
+            Write-Host "packaging/Fenrir.spec FileVersion does not match '$code.0'."
             exit 1
           }
-          Write-Host "Release tag $tag matches beerus.__version__ $code (and pyproject.toml, and the spec's version resource)."
+          Write-Host "Release tag $tag matches fenrir.__version__ $code (and pyproject.toml, and the spec's version resource)."
 
       - name: Install dependencies
         run: pip install --require-hashes -r packaging/requirements-ci.lock.txt
@@ -90,7 +90,7 @@ jobs:
         run: python -m pytest -q
 
       - name: Build the portable edition (one-folder PyInstaller build)
-        run: pyinstaller packaging/Beerus.spec --noconfirm
+        run: pyinstaller packaging/Fenrir.spec --noconfirm
 
       - name: Check the build for missing modules (warn file)
         run: |
@@ -119,9 +119,9 @@ jobs:
 
       - name: Assemble the portable edition folder
         run: |
-          New-Item -ItemType Directory -Force dist\BeerusPortable | Out-Null
-          Copy-Item dist\Beerus\* dist\BeerusPortable\ -Recurse
-          Copy-Item packaging\portable\README-PORTABLE.txt dist\BeerusPortable\
+          New-Item -ItemType Directory -Force dist\FenrirPortable | Out-Null
+          Copy-Item dist\Fenrir\* dist\FenrirPortable\ -Recurse
+          Copy-Item packaging\portable\README-PORTABLE.txt dist\FenrirPortable\
 
       # Importing PySide6 in a test is not proof the packaged GUI
       # can start: the Qt platform plugin loads only when a
@@ -133,24 +133,24 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          $proc = Start-Process -FilePath "dist\BeerusPortable\Beerus.exe" -PassThru
+          $proc = Start-Process -FilePath "dist\FenrirPortable\Fenrir.exe" -PassThru
           Start-Sleep -Seconds 10
           if ($proc.HasExited) {
-            Write-Host "Beerus.exe exited on launch with code $($proc.ExitCode) - the packaged GUI did not start."
+            Write-Host "Fenrir.exe exited on launch with code $($proc.ExitCode) - the packaged GUI did not start."
             exit 1
           }
-          Write-Host "Beerus.exe is running - the packaged GUI started."
+          Write-Host "Fenrir.exe is running - the packaged GUI started."
           Stop-Process -Id $proc.Id -Force
 
       - name: Zip the portable edition and write SHA256SUMS.txt
         run: |
-          Compress-Archive -Path dist\BeerusPortable\* -DestinationPath dist\BeerusPortable.zip -Force
-          $hash = (Get-FileHash dist\BeerusPortable.zip -Algorithm SHA256).Hash.ToLower()
-          "$hash  BeerusPortable.zip" | Out-File -FilePath dist\SHA256SUMS.txt -Encoding ascii
+          Compress-Archive -Path dist\FenrirPortable\* -DestinationPath dist\FenrirPortable.zip -Force
+          $hash = (Get-FileHash dist\FenrirPortable.zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  FenrirPortable.zip" | Out-File -FilePath dist\SHA256SUMS.txt -Encoding ascii
           Get-Content dist\SHA256SUMS.txt
 
       - name: Attach the portable edition and checksums to the release
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload ${{ github.ref_name }} dist/BeerusPortable.zip dist/SHA256SUMS.txt --clobber --repo ${{ github.repository }}
+        run: gh release upload ${{ github.ref_name }} dist/FenrirPortable.zip dist/SHA256SUMS.txt --clobber --repo ${{ github.repository }}
