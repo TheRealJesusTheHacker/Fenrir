@@ -19,8 +19,8 @@ import html as html_module
 
 import pytest
 
-import beerus
-from beerus.certificate import (
+import fenrir
+from fenrir.certificate import (
     IssuedDocument,
     JobRecord,
     build_job_record,
@@ -29,12 +29,12 @@ from beerus.certificate import (
     render_failure_report_html,
     write_document,
 )
-from beerus.engine import WipeEngine, WipeResult
-from beerus.errors import CertificateError
-from beerus.executor import FileExecutor, RealExecutor
-from beerus.gates import GateAuthority
-from beerus.methods import select_plan
-from beerus.verify import (
+from fenrir.engine import WipeEngine, WipeResult
+from fenrir.errors import CertificateError
+from fenrir.executor import FileExecutor, RealExecutor
+from fenrir.gates import GateAuthority
+from fenrir.methods import select_plan
+from fenrir.verify import (
     FileSurfaceReader,
     VerificationResult,
     VerificationVerdict,
@@ -160,12 +160,12 @@ def test_pass_job_issues_complete_certificate(tmp_path):
     # Record ID: a hash over the FULL record (audit F6), so it is
     # checked against the module's own derivation, not a partial
     # fingerprint|completed_at|serial formula.
-    from beerus.certificate import _record_id
+    from fenrir.certificate import _record_id
 
     assert f"Record ID: {_record_id(record)}" in doc
     # Footer with the default tool version.
-    assert record.tool_version == beerus.__version__
-    assert f"BEERUS.EXE v{beerus.__version__}" in doc
+    assert record.tool_version == fenrir.__version__
+    assert f"FENRIR.EXE v{fenrir.__version__}" in doc
     assert "client's business record of this destruction" in doc
     # A certificate never looks like a failure report.
     assert "Failure Report" not in doc
@@ -386,7 +386,7 @@ def test_build_job_record_fields_and_started_at_kept_empty():
     assert record.completed_at == wipe_result.completed_at
     assert record.bytes_written == wipe_result.bytes_written
     assert record.operator == OPERATOR  # stripped
-    assert record.tool_version == beerus.__version__
+    assert record.tool_version == fenrir.__version__
     assert record.wipe_ok is True
     assert record.drive_fingerprint == drive.fingerprint
     assert record.verification is None
@@ -449,11 +449,11 @@ def test_write_document_writes_certificate_file(tmp_path):
     assert path.exists()
     assert path.parent == out_dir
     assert path.read_text(encoding="utf-8") == document.html
-    assert path.name.startswith("beerus-certificate-")
+    assert path.name.startswith("fenrir-certificate-")
     assert record.serial in path.name
     date = result.completed_at[:10].replace("-", "")
     # Audit F6/F7: the filename now ends with the full-record ID.
-    from beerus.certificate import _record_id
+    from fenrir.certificate import _record_id
 
     assert path.name.endswith(f"-{date}-{_record_id(record)}.html")
 
@@ -728,7 +728,7 @@ def test_missing_started_at_renders_not_recorded():
 def test_record_id_changes_with_any_record_field():
     # Audit F6: the ID hashes the full record, so jobs differing in
     # one stated field never share an ID.
-    from beerus.certificate import _record_id
+    from fenrir.certificate import _record_id
 
     drive = make_drive()
     plan = select_plan(drive)

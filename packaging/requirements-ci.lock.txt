@@ -1,4 +1,4 @@
-# requirements-ci.lock.txt -- hash-locked install set for Beerus.
+# requirements-ci.lock.txt -- hash-locked install set for Fenrir.
 #
 # GENERATED FILE. Do not edit hashes by hand; regenerate (below).
 #

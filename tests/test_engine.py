@@ -9,20 +9,20 @@ from __future__ import annotations
 
 import pytest
 
-from beerus.engine import WipeEngine, assess_target
-from beerus.errors import (
-    BeerusError,
+from fenrir.engine import WipeEngine, assess_target
+from fenrir.errors import (
+    FenrirError,
     BootDeviceError,
     RefusalError,
     TokenError,
     UnidentifiableDriveError,
     WipeFailedError,
 )
-from beerus.executor import ExecutionReport, FileExecutor, RealExecutor
-from beerus.gates import GateAuthority
-from beerus.inventory import DriveClass
-from beerus.methods import select_plan
-from beerus.progress import EventKind
+from fenrir.executor import ExecutionReport, FileExecutor, RealExecutor
+from fenrir.gates import GateAuthority
+from fenrir.inventory import DriveClass
+from fenrir.methods import select_plan
+from fenrir.progress import EventKind
 from conftest import (
     MIB,
     make_boot_drive,
@@ -332,7 +332,7 @@ def test_engine_enumerator_failure_wrapped_plain():
         raise RuntimeError("synthetic enumerator failure")
 
     engine = WipeEngine(authority, executor, enumerator=bad_enumerator)
-    with pytest.raises(BeerusError) as excinfo:
+    with pytest.raises(FenrirError) as excinfo:
         engine.wipe(drive, token)
     assert "could not read the drive list" in str(excinfo.value)
     assert not isinstance(excinfo.value, RuntimeError)

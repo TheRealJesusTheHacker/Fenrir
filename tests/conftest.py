@@ -1,4 +1,4 @@
-"""Shared synthetic fixtures for the Beerus test suite.
+"""Shared synthetic fixtures for the Fenrir test suite.
 
 SAFETY: everything here is synthetic. Fake drives are data objects;
 fake device targets are small regular files created under pytest's
@@ -12,7 +12,7 @@ import os
 
 import pytest
 
-from beerus.inventory import Drive, DriveClass
+from fenrir.inventory import Drive, DriveClass
 
 MIB = 1024 * 1024
 

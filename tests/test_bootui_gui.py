@@ -1,4 +1,4 @@
-"""GUI tests for the Beerus boot UI, run offscreen.
+"""GUI tests for the Fenrir boot UI, run offscreen.
 
 The full gate flow is driven through the real widgets against
 synthetic targets, exactly like the console and portable
@@ -26,17 +26,17 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QPushButton  # noqa: E402
 
-from beerus.engine import WipeEngine  # noqa: E402
-from beerus.errors import BeerusError  # noqa: E402
-from beerus.executor import ExecutionReport, FileExecutor, RealExecutor  # noqa: E402
-from beerus.gates import GateAuthority  # noqa: E402
-from beerus.progress import EventKind, ProgressEvent  # noqa: E402
-from beerus.verify import (  # noqa: E402
+from fenrir.engine import WipeEngine  # noqa: E402
+from fenrir.errors import FenrirError  # noqa: E402
+from fenrir.executor import ExecutionReport, FileExecutor, RealExecutor  # noqa: E402
+from fenrir.gates import GateAuthority  # noqa: E402
+from fenrir.progress import EventKind, ProgressEvent  # noqa: E402
+from fenrir.verify import (  # noqa: E402
     FileSurfaceReader,
     WipeVerifier,
     unverified_result,
 )
-from beerus.bootui.app import BootWindow  # noqa: E402
+from fenrir.bootui.app import BootWindow  # noqa: E402
 from conftest import (  # noqa: E402
     MIB,
     make_boot_drive,
@@ -265,7 +265,7 @@ def test_drive_list_failure_is_a_designed_message_with_a_real_retry(
 
     def enumerator():
         if state["fail"]:
-            raise BeerusError("Beerus could not read the list of drives.")
+            raise FenrirError("Fenrir could not read the list of drives.")
         return [make_drive()]
 
     window = make_window(
@@ -277,7 +277,7 @@ def test_drive_list_failure_is_a_designed_message_with_a_real_retry(
     assert window.stack.currentWidget() is window.page_message
     assert "could not read the list of drives" in window.message_label.text()
     assert (
-        "Beerus cannot continue without a drive list."
+        "Fenrir cannot continue without a drive list."
         in window.message_label.text()
     )
     assert not window.try_again_button.isHidden()
@@ -308,7 +308,7 @@ def test_full_flow_wipes_verifies_and_certifies(
     assert window.verdict_label.objectName() == "verdictPass"
     assert "Certificate of destruction saved:" in window.document_label.text()
     assert "stored in memory only" in window.document_label.text()
-    certificates = list(documents_dir.glob("beerus-certificate-*.html"))
+    certificates = list(documents_dir.glob("fenrir-certificate-*.html"))
     assert len(certificates) == 1
     assert drive.serial in certificates[0].read_text(encoding="utf-8")
 
@@ -515,7 +515,7 @@ def test_nvme_progress_without_a_percentage_shows_no_percentage(
     )
     assert window.verdict_label.objectName() == "verdictBad"
     assert "failure report was saved instead" in window.document_label.text()
-    reports = list(documents_dir.glob("beerus-failure-report-*.html"))
+    reports = list(documents_dir.glob("fenrir-failure-report-*.html"))
     assert len(reports) == 1
 
 
@@ -573,9 +573,9 @@ def test_verification_failure_earns_a_failure_report(
     assert window.verdict_label.text().startswith("Verification: FAILED")
     assert window.verdict_label.objectName() == "verdictBad"
     assert "did not earn a certificate" in window.document_label.text()
-    reports = list(documents_dir.glob("beerus-failure-report-*.html"))
+    reports = list(documents_dir.glob("fenrir-failure-report-*.html"))
     assert len(reports) == 1
-    assert not list(documents_dir.glob("beerus-certificate-*.html"))
+    assert not list(documents_dir.glob("fenrir-certificate-*.html"))
 
 
 def test_not_verified_state_issues_a_failure_report(
@@ -595,7 +595,7 @@ def test_not_verified_state_issues_a_failure_report(
     )
     assert window.verdict_label.objectName() == "verdictBad"
     assert "failure report was saved instead" in window.document_label.text()
-    assert list(documents_dir.glob("beerus-failure-report-*.html"))
+    assert list(documents_dir.glob("fenrir-failure-report-*.html"))
 
 
 def test_a_wipe_with_no_verifier_issues_no_document(
@@ -673,7 +673,7 @@ def test_wipe_unexpected_error_is_a_designed_not_sanitized_result(
     wait_for_page(window, window.page_result)
     assert window.result_method.text() == (
         "The wipe stopped before it finished, for a reason "
-        "Beerus could not read."
+        "Fenrir could not read."
     )
     assert "NOT sanitized" in window.verdict_label.text()
     assert device_file.read_bytes() == SENTINEL * SIZE

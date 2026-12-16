@@ -1,18 +1,18 @@
-BEERUS.EXE - Beerus Portable
+FENRIR.EXE - Fenrir Portable
 Sentinel Safeguard LLC
 
 WHAT THIS IS
 ------------
-Beerus Portable is the app edition of Beerus, Sentinel's secure
+Fenrir Portable is the app edition of Fenrir, Sentinel's secure
 drive-destruction tool - the same engine, the same NIST 800-88
 methods, the same consent gates, the same verification and
 certificates as the Live Boot key, in a folder that
 runs on a Windows machine that is already switched on. No
 install, no Python on the machine: unzip it anywhere, including
-a USB stick, and run Beerus.exe.
+a USB stick, and run Fenrir.exe.
 
-Beerus has two forms. The boot key starts a machine that is off
-and destroys drives before any system loads. Beerus Portable is
+Fenrir has two forms. The boot key starts a machine that is off
+and destroys drives before any system loads. Fenrir Portable is
 for a machine that is already running - the technician's tool
 for wiping a drive attached to a live system.
 
@@ -39,13 +39,13 @@ Three modes, chosen on the first screen:
   overwritten so data deleted earlier cannot be recovered.
   Existing files and Windows itself are not touched.
 
-Destruction is never "delete the entry and hope": a Beerus
+Destruction is never "delete the entry and hope": a Fenrir
 wipe destroys the data itself, always, in every mode.
 
 On a live Windows system, two drives can never be whole-drive
 targets here: the drive Windows is running from, and the drive
-Beerus Portable itself is running from. Both are shown in the
-list, greyed, with the reason - never hidden. A drive Beerus
+Fenrir Portable itself is running from. Both are shown in the
+list, greyed, with the reason - never hidden. A drive Fenrir
 cannot identify (no readable model or serial number) is never
 wiped either. File and folder selections that reach into
 Windows' own folders are refused plainly - file mode is for
@@ -67,7 +67,7 @@ Whole-drive mode in this edition ships DISARMED, the same way
 the engine ships everywhere: its real-drive executor refuses
 to run until it has been armed by Sentinel at deployment - a
 deployment build with the executor constructed armed, plus
-the BEERUS_REAL_WIPE_ARMED environment variable set on the
+the FENRIR_REAL_WIPE_ARMED environment variable set on the
 machine. There is no setting inside the app that arms it, and
 no way to click your way past it. A disarmed copy walks the
 whole gate flow and then refuses, in plain language, before
@@ -81,13 +81,13 @@ is stated plainly rather than hidden: those engines can only
 ever write what their own consent tokens authorize, which is
 the exact files you confirmed, or blank filler inside one
 volume's free space. The gates are their protection, the same
-as everywhere else in Beerus.
+as everywhere else in Fenrir.
 
 WHERE THINGS ARE WRITTEN (honest list)
 --------------------------------------
-- Inside this folder, and nowhere else of Beerus's own:
-  a "certificates" folder is created beside Beerus.exe and
-  holds the documents Beerus issues - certificates of
+- Inside this folder, and nowhere else of Fenrir's own:
+  a "certificates" folder is created beside Fenrir.exe and
+  holds the documents Fenrir issues - certificates of
   destruction for whole-drive wipes, and, in a "reports"
   subfolder of it, the completion reports for file, folder,
   and free-space wipes (reports are not certificates, and
@@ -97,7 +97,7 @@ WHERE THINGS ARE WRITTEN (honest list)
   services, no registry entries, no start-menu items. Deleting
   this folder removes the program.
 - Windows itself keeps its own usual records of any program
-  running (for example, event logs); Beerus writes none of
+  running (for example, event logs); Fenrir writes none of
   those on purpose and adds nothing beyond them.
 
 THE OTHER FORM
@@ -105,6 +105,6 @@ THE OTHER FORM
 Live Boot - the bootable USB form defined in this same
 repository - is the tool designed for machines that are off,
 unbootable, or being decommissioned whole. Its image has not
-been built yet (Phase 5 hardware work), so Beerus Portable is
+been built yet (Phase 5 hardware work), so Fenrir Portable is
 the shipped form today. One engine, two forms; the
 paperwork standard is the same on both.

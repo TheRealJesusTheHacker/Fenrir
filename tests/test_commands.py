@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from beerus.commands import (
+from fenrir.commands import (
     TEMP_PASSWORD,
     ata_secure_erase_commands,
     nvme_format_command,
@@ -19,7 +19,7 @@ def test_ata_secure_erase_exact_argv():
         ["hdparm", "--user-master", "u", "--security-set-pass", TEMP_PASSWORD, dp],
         ["hdparm", "--user-master", "u", "--security-erase", TEMP_PASSWORD, dp],
     ]
-    assert TEMP_PASSWORD == "beerus"
+    assert TEMP_PASSWORD == "fenrir"
 
 
 def test_nvme_sanitize_exact_argv():

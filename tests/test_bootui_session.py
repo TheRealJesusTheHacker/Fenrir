@@ -2,13 +2,13 @@
 
 Two halves:
 
-- ``beerus.bootui.app.main`` seams: the builder's refusal shows
+- ``fenrir.bootui.app.main`` seams: the builder's refusal shows
   a refusal window and exits 2; a graphical session that cannot
   start at all exits 76 with one plain line on stderr; a working
   factory pair exits 0. No test arms anything — the engine
   factory is always a fake or a refusal.
 
-- The ``beerus-live`` launcher script, run for real with PATH
+- The ``fenrir-live`` launcher script, run for real with PATH
   stubs: a stub ``startx`` and a stub ``python3`` that log their
   arguments and exit with the code the test chooses. The
   launcher's own exit code and its fallback notice are what is
@@ -31,16 +31,16 @@ pytest.importorskip("PySide6")
 from PySide6.QtCore import QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication, QLabel  # noqa: E402
 
-from beerus.bootui import app as bootui_app  # noqa: E402
-from beerus.engine import WipeEngine  # noqa: E402
-from beerus.errors import BeerusError, RefusalError  # noqa: E402
-from beerus.executor import FileExecutor  # noqa: E402
-from beerus.gates import GateAuthority  # noqa: E402
+from fenrir.bootui import app as bootui_app  # noqa: E402
+from fenrir.engine import WipeEngine  # noqa: E402
+from fenrir.errors import FenrirError, RefusalError  # noqa: E402
+from fenrir.executor import FileExecutor  # noqa: E402
+from fenrir.gates import GateAuthority  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LAUNCHER = (
     REPO_ROOT
-    / "image/config/includes.chroot/usr/local/bin/beerus-live"
+    / "image/config/includes.chroot/usr/local/bin/fenrir-live"
 )
 
 
@@ -79,7 +79,7 @@ def test_main_shows_the_refusal_and_exits_2(qapp):
 
     def factory():
         raise RefusalError(
-            "This copy of Beerus is not running from the Live Boot "
+            "This copy of Fenrir is not running from the Live Boot "
             "image, so it will not arm the drive wiper."
         )
 
@@ -155,7 +155,7 @@ def test_main_lands_unexpected_factory_errors_on_the_refusal_window(
     assert code == bootui_app.EXIT_REFUSAL == 2
     assert labels, "the refusal window was shown"
     assert any(
-        "Beerus could not start on this machine, so nothing "
+        "Fenrir could not start on this machine, so nothing "
         "will be wiped." in text
         for text in labels
     )
@@ -163,16 +163,16 @@ def test_main_lands_unexpected_factory_errors_on_the_refusal_window(
     assert capsys.readouterr().err == ""
 
 
-def test_main_shows_a_plain_beerus_errors_own_message(qapp, capsys):
-    """F-07: a plain BeerusError from the factory is a designed
-    Beerus message — it is shown as its own text, not dressed
+def test_main_shows_a_plain_fenrir_errors_own_message(qapp, capsys):
+    """F-07: a plain FenrirError from the factory is a designed
+    Fenrir message — it is shown as its own text, not dressed
     in the could-not-start line for random failures."""
 
     def factory():
-        raise BeerusError("A plain Beerus problem, stated plainly.")
+        raise FenrirError("A plain Fenrir problem, stated plainly.")
 
     code, labels = _run_main_with_factory(
-        qapp, factory, "A plain Beerus problem"
+        qapp, factory, "A plain Fenrir problem"
     )
     assert code == bootui_app.EXIT_REFUSAL == 2
     assert labels, "the refusal window was shown"
@@ -240,7 +240,7 @@ def test_main_runs_a_session_through_the_factory_seams(qapp, tmp_path):
 # ------------------------------------------------------------------ launcher
 
 
-# The launcher tests execute the real beerus-live script under
+# The launcher tests execute the real fenrir-live script under
 # /bin/sh, with #!/bin/sh PATH stubs: the launcher is a POSIX
 # shell script that only ever runs on the Debian live image,
 # and a Windows checkout has no /bin/sh to execute it with.
@@ -249,7 +249,7 @@ def test_main_runs_a_session_through_the_factory_seams(qapp, tmp_path):
 # thing they exercise cannot exist.
 requires_posix_sh = pytest.mark.skipif(
     sys.platform.startswith("win"),
-    reason="beerus-live launcher tests need a POSIX /bin/sh (Linux)",
+    reason="fenrir-live launcher tests need a POSIX /bin/sh (Linux)",
 )
 
 
@@ -289,7 +289,7 @@ def _run_launcher(tmp_path, *, startx_code, python_code):
 
 _NOTICE_LINES = (
     "The graphical session could not start on this machine.\n"
-    "Beerus is continuing in its text console — the same "
+    "Fenrir is continuing in its text console — the same "
     "confirmation steps, the same engine, the same job documents.\n"
 )
 
@@ -298,7 +298,7 @@ _NOTICE_LINES = (
 def test_launcher_graphical_success_stays_graphical(tmp_path):
     proc, log = _run_launcher(tmp_path, startx_code=0, python_code=0)
     assert proc.returncode == 0
-    assert "startx /usr/local/bin/beerus-ui" in log
+    assert "startx /usr/local/bin/fenrir-ui" in log
     assert "python3" not in log  # the console stub never ran
     assert proc.stdout == ""
 
@@ -307,7 +307,7 @@ def test_launcher_graphical_success_stays_graphical(tmp_path):
 def test_launcher_graphical_refusal_is_final(tmp_path):
     proc, log = _run_launcher(tmp_path, startx_code=2, python_code=0)
     assert proc.returncode == 2
-    assert "startx /usr/local/bin/beerus-ui" in log
+    assert "startx /usr/local/bin/fenrir-ui" in log
     assert "python3" not in log  # no fallback repeats the refusal
     assert proc.stdout == ""
 
@@ -317,7 +317,7 @@ def test_launcher_falls_back_when_graphics_fail(tmp_path):
     proc, log = _run_launcher(tmp_path, startx_code=1, python_code=0)
     assert proc.returncode == 0
     assert proc.stdout == _NOTICE_LINES
-    assert "python3 -m beerus" in log
+    assert "python3 -m fenrir" in log
 
 
 @requires_posix_sh
@@ -325,7 +325,7 @@ def test_launcher_fallback_exit_code_is_the_consoles(tmp_path):
     proc, log = _run_launcher(tmp_path, startx_code=1, python_code=2)
     assert proc.returncode == 2
     assert proc.stdout == _NOTICE_LINES
-    assert "python3 -m beerus" in log
+    assert "python3 -m fenrir" in log
 
 
 @requires_posix_sh
@@ -334,4 +334,4 @@ def test_launcher_falls_back_when_startx_is_missing(tmp_path):
     assert proc.returncode == 0
     assert proc.stdout == _NOTICE_LINES
     assert "startx" not in log
-    assert "python3 -m beerus" in log
+    assert "python3 -m fenrir" in log

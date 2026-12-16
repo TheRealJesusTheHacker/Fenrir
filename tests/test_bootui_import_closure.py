@@ -1,30 +1,30 @@
 """Import-closure guard for the boot UI (F-01 regression).
 
-The live image stages ONLY the ``beerus`` package into
-``/opt/beerus`` (``image/stage_image.py`` copies that one
+The live image stages ONLY the ``fenrir`` package into
+``/opt/fenrir`` (``image/stage_image.py`` copies that one
 package and nothing else). The boot UI therefore may import
-only from ``beerus.*``, ``PySide6.*``, and the standard
+only from ``fenrir.*``, ``PySide6.*``, and the standard
 library. Phase 4 as built imported ``human_size`` from
-``beerus_portable.app`` — a package the image does not stage —
-so ``python3 -m beerus.bootui`` died at import time on every
+``fenrir_portable.app`` — a package the image does not stage —
+so ``python3 -m fenrir.bootui`` died at import time on every
 real image and the graphical session could never start, while
-the repo test suite (which runs with ``beerus_portable``
+the repo test suite (which runs with ``fenrir_portable``
 importable) never noticed.
 
 Two guards, so the hole cannot reopen:
 
-- a STATIC guard: every module under ``beerus/bootui/`` is
+- a STATIC guard: every module under ``fenrir/bootui/`` is
   parsed and every import it makes is checked against the
   allowed set — every ``Import``/``ImportFrom`` node anywhere
   in the tree (a lazy import inside a function body counts),
   and every ``__import__`` / ``importlib.import_module`` call
   whose first argument is a constant string naming a package
   outside the allowed set;
-- a DYNAMIC guard: only the ``beerus`` package is staged into
+- a DYNAMIC guard: only the ``fenrir`` package is staged into
   a scratch tree the way ``stage_image`` stages it, and a
   subprocess whose PYTHONPATH is exactly that tree must
-  import ``beerus.bootui.app`` cleanly, with
-  ``beerus_portable`` never entering ``sys.modules``.
+  import ``fenrir.bootui.app`` cleanly, with
+  ``fenrir_portable`` never entering ``sys.modules``.
 
 Plus the size formatter's pinned format: the boot UI carries
 its own copy, and its output is the format the drive list and
@@ -47,9 +47,9 @@ import pytest
 pytest.importorskip("PySide6")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-BOOTUI_DIR = REPO_ROOT / "beerus" / "bootui"
+BOOTUI_DIR = REPO_ROOT / "fenrir" / "bootui"
 
-_ALLOWED_TOP_LEVELS = {"beerus", "PySide6"}
+_ALLOWED_TOP_LEVELS = {"fenrir", "PySide6"}
 
 
 def _imports_of(path: Path):
@@ -129,7 +129,7 @@ def test_bootui_imports_nothing_outside_the_staged_package():
     for path in modules:
         for module, level in _imports_of(path):
             if level > 0:
-                # A relative import stays inside beerus.bootui.
+                # A relative import stays inside fenrir.bootui.
                 continue
             top = module.split(".", 1)[0]
             if top in _ALLOWED_TOP_LEVELS:
@@ -140,29 +140,29 @@ def test_bootui_imports_nothing_outside_the_staged_package():
                 continue
             offenders.append(f"{path.name}: imports {module}")
     assert not offenders, (
-        "the boot UI imports outside {beerus.*, PySide6.*, "
-        "stdlib} — the image stages only the beerus package, so "
+        "the boot UI imports outside {fenrir.*, PySide6.*, "
+        "stdlib} — the image stages only the fenrir package, so "
         "these imports would fail on the real image: "
         + "; ".join(offenders)
     )
 
 
-def test_bootui_never_imports_beerus_portable():
+def test_bootui_never_imports_fenrir_portable():
     for path in sorted(BOOTUI_DIR.glob("*.py")):
         for module, level in _imports_of(path):
             assert level > 0 or not module.startswith(
-                "beerus_portable"
+                "fenrir_portable"
             ), f"{path.name} imports {module}, which the image does not stage"
 
 
 def test_bootui_has_no_dynamic_import_of_an_unstaged_package():
-    """R-06 regression: a lazy ``__import__('beerus_portable')``
-    or ``importlib.import_module('beerus_portable')`` inside a
+    """R-06 regression: a lazy ``__import__('fenrir_portable')``
+    or ``importlib.import_module('fenrir_portable')`` inside a
     function body is not an Import node and never fires during
     a staged import — the static guard must name it anyway."""
     offenders = _closure_offenders_in(BOOTUI_DIR)
     assert not offenders, (
-        "the boot UI reaches outside {beerus.*, PySide6.*, "
+        "the boot UI reaches outside {fenrir.*, PySide6.*, "
         "stdlib}: " + "; ".join(offenders)
     )
 
@@ -174,23 +174,23 @@ def test_closure_guard_catches_lazy_dynamic_imports(tmp_path):
     scratch = tmp_path / "bootui"
     scratch.mkdir()
     (scratch / "lazy_dunder.py").write_text(
-        "def load():\n    return __import__('beerus_portable')\n",
+        "def load():\n    return __import__('fenrir_portable')\n",
         encoding="utf-8",
     )
     (scratch / "lazy_importlib.py").write_text(
         "import importlib\n\n\n"
         "def load():\n"
-        "    return importlib.import_module('beerus_portable.app')\n",
+        "    return importlib.import_module('fenrir_portable.app')\n",
         encoding="utf-8",
     )
     (scratch / "lazy_plain.py").write_text(
-        "def load():\n    import beerus_portable\n    return beerus_portable\n",
+        "def load():\n    import fenrir_portable\n    return fenrir_portable\n",
         encoding="utf-8",
     )
     (scratch / "clean.py").write_text(
         "import importlib\nimport os\n\n\n"
         "def load():\n"
-        "    importlib.import_module('beerus.live')\n"
+        "    importlib.import_module('fenrir.live')\n"
         "    __import__('os')\n"
         "    return os.sep\n",
         encoding="utf-8",
@@ -203,22 +203,22 @@ def test_closure_guard_catches_lazy_dynamic_imports(tmp_path):
 
 
 def test_bootui_app_imports_from_a_staged_only_tree(tmp_path):
-    """Stage ONLY the beerus package (the way stage_image does:
+    """Stage ONLY the fenrir package (the way stage_image does:
     the package copied under a PYTHONPATH root) and import
-    beerus.bootui.app in a subprocess that can see nothing
+    fenrir.bootui.app in a subprocess that can see nothing
     else from this repository."""
-    staging = tmp_path / "opt_beerus"
+    staging = tmp_path / "opt_fenrir"
     shutil.copytree(
-        REPO_ROOT / "beerus",
-        staging / "beerus",
+        REPO_ROOT / "fenrir",
+        staging / "fenrir",
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
     )
-    assert not (staging / "beerus_portable").exists()
+    assert not (staging / "fenrir_portable").exists()
     program = (
         "import sys\n"
-        "import beerus.bootui.app\n"
-        "assert 'beerus_portable' not in sys.modules, "
-        "'beerus_portable leaked into the staged import'\n"
+        "import fenrir.bootui.app\n"
+        "assert 'fenrir_portable' not in sys.modules, "
+        "'fenrir_portable leaked into the staged import'\n"
         "print('STAGED-IMPORT-OK')\n"
     )
     env = dict(os.environ)
@@ -233,14 +233,14 @@ def test_bootui_app_imports_from_a_staged_only_tree(tmp_path):
         timeout=120,
     )
     assert proc.returncode == 0, (
-        "beerus.bootui.app did not import from the staged-only "
+        "fenrir.bootui.app did not import from the staged-only "
         f"tree:\n{proc.stdout}\n{proc.stderr}"
     )
     assert "STAGED-IMPORT-OK" in proc.stdout
 
 
 def test_human_size_format_is_the_shown_format():
-    from beerus.bootui.app import human_size
+    from fenrir.bootui.app import human_size
 
     assert human_size(0) == "0 bytes"
     assert human_size(-5) == "0 bytes"

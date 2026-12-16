@@ -10,7 +10,7 @@ import json
 
 import pytest
 
-from beerus.bootmedium import (
+from fenrir.bootmedium import (
     DEFAULT_DOCUMENTS_DIR,
     IMAGE_MARKER_FORMAT,
     LIVE_VOLUME_LABEL,
@@ -19,11 +19,11 @@ from beerus.bootmedium import (
     load_image_marker,
     marker_documents_dir,
 )
-from beerus.engine import assess_target
-from beerus.errors import BootDeviceError
-from beerus.gates import GateAuthority
-from beerus.inventory import LSBLK_ARGV, parse_lsblk_json
-from beerus.methods import select_plan
+from fenrir.engine import assess_target
+from fenrir.errors import BootDeviceError
+from fenrir.gates import GateAuthority
+from fenrir.inventory import LSBLK_ARGV, parse_lsblk_json
+from fenrir.methods import select_plan
 from conftest import disk_node, lsblk_json, part_node
 
 
@@ -31,13 +31,23 @@ from conftest import disk_node, lsblk_json, part_node
 
 
 def test_label_predicate_is_exact():
+    assert is_boot_medium_label("FENRIR_KEY") is True
+    assert is_boot_medium_label("  FENRIR_KEY  ") is True
+    assert is_boot_medium_label("fenrir_key") is False
+    assert is_boot_medium_label("FENRIR_KE") is False
+    assert is_boot_medium_label("FENRIR_KEY2") is False
+    assert is_boot_medium_label("") is False
+    assert is_boot_medium_label(None) is False
+
+
+def test_legacy_label_still_marks_a_boot_medium():
+    # Keys stamped before the v0.7.0 rename to Fenrir carry the
+    # legacy label; they are still Live Boot keys and still
+    # protect themselves, exactly as the current label does.
     assert is_boot_medium_label("BEERUS_KEY") is True
     assert is_boot_medium_label("  BEERUS_KEY  ") is True
     assert is_boot_medium_label("beerus_key") is False
     assert is_boot_medium_label("BEERUS_KE") is False
-    assert is_boot_medium_label("BEERUS_KEY2") is False
-    assert is_boot_medium_label("") is False
-    assert is_boot_medium_label(None) is False
 
 
 def test_live_medium_mountpoint_predicate():
@@ -47,7 +57,7 @@ def test_live_medium_mountpoint_predicate():
     assert is_live_medium_mountpoint("/live/medium") is True
     assert is_live_medium_mountpoint("/") is False
     assert is_live_medium_mountpoint("/run") is False
-    assert is_live_medium_mountpoint("/media/user/BEERUS_KEY") is False
+    assert is_live_medium_mountpoint("/media/user/FENRIR_KEY") is False
     assert is_live_medium_mountpoint("") is False
     assert is_live_medium_mountpoint(None) is False
 
@@ -60,7 +70,7 @@ def _marker_text(**overrides) -> str:
         "image": IMAGE_MARKER_FORMAT,
         "version": "0.5.0",
         "volume_label": LIVE_VOLUME_LABEL,
-        "documents_dir": "/var/log/beerus/certificates",
+        "documents_dir": "/var/log/fenrir/certificates",
         "built": "2026-10-20",
     }
     marker.update(overrides)
@@ -76,6 +86,17 @@ def test_load_image_marker_accepts_the_real_shape(tmp_path):
     assert marker["volume_label"] == LIVE_VOLUME_LABEL
 
 
+def test_load_image_marker_accepts_the_legacy_label(tmp_path):
+    # A marker stamped for a key written before the v0.7.0
+    # rename names the legacy volume label; the label agreement
+    # still holds, so the marker is valid.
+    path = tmp_path / "live-image.json"
+    path.write_text(_marker_text(volume_label="BEERUS_KEY"), encoding="utf-8")
+    marker = load_image_marker(str(path))
+    assert marker is not None
+    assert marker["volume_label"] == "BEERUS_KEY"
+
+
 def test_load_image_marker_refuses_anything_else(tmp_path):
     missing = tmp_path / "nope.json"
     assert load_image_marker(str(missing)) is None
@@ -85,7 +106,7 @@ def test_load_image_marker_refuses_anything_else(tmp_path):
     assert load_image_marker(str(malformed)) is None
 
     not_an_object = tmp_path / "list.json"
-    not_an_object.write_text('["beerus-live-image"]', encoding="utf-8")
+    not_an_object.write_text('["fenrir-live-image"]', encoding="utf-8")
     assert load_image_marker(str(not_an_object)) is None
 
     other_image = tmp_path / "other.json"
@@ -98,7 +119,7 @@ def test_load_image_marker_opener_errors_are_none():
     def opener(path, mode, encoding=None):
         raise OSError("no medium")
 
-    assert load_image_marker("/etc/beerus/live-image.json", opener=opener) is None
+    assert load_image_marker("/etc/fenrir/live-image.json", opener=opener) is None
 
 
 def test_marker_documents_dir_rules():
