@@ -18,13 +18,13 @@ image, and no built image is committed to this repository.
 ```
 image/
   build.sh                  the build: stage, configure, build, checksum
-  stage_image.py            stages the beerus package + image marker
+  stage_image.py            stages the fenrir package + image marker
   check_definition.py       consistency check for this definition
   config/
     package-lists/          what the image installs
     includes.chroot/        files baked into the image's filesystem
       etc/hostname
-      etc/systemd/system/   the beerus-live boot-console service
+      etc/systemd/system/   the fenrir-live boot-console service
       usr/local/bin/        the console launcher
     hooks/live/             checks + lockdown run inside the build
 ```
@@ -32,12 +32,12 @@ image/
 Two pieces of the definition are generated at build time, on
 purpose, so they can never drift from the code they describe:
 
-- `stage_image.py` copies the `beerus` package from this checkout
-  into the image (at `/opt/beerus`) — a fresh copy from source at
+- `stage_image.py` copies the `fenrir` package from this checkout
+  into the image (at `/opt/fenrir`) — a fresh copy from source at
   every build.
 - The same step writes the image marker
-  (`/etc/beerus/live-image.json` inside the image) from the
-  package's own constants: the Beerus version, the volume label,
+  (`/etc/fenrir/live-image.json` inside the image) from the
+  package's own constants: the Fenrir version, the volume label,
   and where job documents live.
 
 Both generated pieces are ignored by git; the definition above is
@@ -49,18 +49,18 @@ The image-level layer, backing the engine's own boot-device
 exclusion (which reads the mount tree):
 
 - **The label.** `build.sh` builds the image with the volume
-  label `BEERUS_KEY` — the exact label `beerus.bootmedium`
+  label `FENRIR_KEY` — the exact label `fenrir.bootmedium`
   protects. Filesystem labels are readable without mounting
   anything, so the disk carrying that label is marked as a boot
   device even when none of its partitions is mounted (the live
   key's own EFI partition is the case that matters). A second,
-  cloned key is protected by the same rule: Beerus over-protects
+  cloned key is protected by the same rule: Fenrir over-protects
   keys, never under-protects one.
 - **The medium's mountpoints.** Where live-boot mounts the boot
   medium (`/run/live/medium` and friends), those mountpoints
   mark their disk as the boot device too.
 - **The marker.** The running boot console
-  (`python3 -m beerus`, started by the `beerus-live`
+  (`python3 -m fenrir`, started by the `fenrir-live`
   service) refuses to arm the real-drive executor unless the
   marker staged at build time is present and valid in the
   running system. Having the Python package is never enough to

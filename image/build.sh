@@ -12,14 +12,14 @@
 # (host setup, writing the image to a USB key, and the
 # verification checklist). This script is the build itself:
 #
-#   1. Stage the beerus package and the image marker into the
+#   1. Stage the fenrir package and the image marker into the
 #      image tree (stage_image.py).
 #   2. Configure the live image (lb config) from the flags below
 #      plus the checked-in definition under config/.
 #   3. Build (lb build) and checksum the result.
 #
 # The volume label below is load-bearing: it is the label the
-# running Beerus protects itself by (beerus.bootmedium). If it
+# running Fenrir protects itself by (fenrir.bootmedium). If it
 # ever changes, it changes in both places, and
 # check_definition.py fails until they agree again.
 set -eu
@@ -40,7 +40,7 @@ if ! command -v lb >/dev/null 2>&1; then
 fi
 
 if ! command -v python3 >/dev/null 2>&1; then
-  echo "build.sh: python3 was not found — staging the Beerus package needs it." >&2
+  echo "build.sh: python3 was not found — staging the Fenrir package needs it." >&2
   exit 1
 fi
 
@@ -56,10 +56,10 @@ lb config \
   --distribution bookworm \
   --archive-areas "main contrib non-free non-free-firmware" \
   --binary-images iso-hybrid \
-  --iso-application "Beerus Live Boot" \
-  --iso-volume "BEERUS_KEY" \
+  --iso-application "Fenrir Live Boot" \
+  --iso-volume "FENRIR_KEY" \
   --iso-publisher "Sentinel Safeguard LLC" \
-  --bootappend-live "boot=live components hostname=beerus-key username=user locales=en_US.UTF-8 keyboard-layouts=us beerus.live=1" \
+  --bootappend-live "boot=live components hostname=fenrir-key username=user locales=en_US.UTF-8 keyboard-layouts=us fenrir.live=1" \
   --debian-installer none \
   --memtest none \
   --source false

@@ -5,7 +5,7 @@ machine: it verifies that the definition in ``image/`` is whole
 and internally consistent — every file the build and the running
 image rely on is present, the volume label the build script
 passes to the image builder is the same label the protection
-code looks for (``beerus.bootmedium.LIVE_VOLUME_LABEL``), the
+code looks for (``fenrir.bootmedium.LIVE_VOLUME_LABEL``), the
 package list carries the tools the engine shells out to, the
 boot service starts the launcher, the launcher starts the
 console, and no file in the definition uses the one colour the
@@ -33,20 +33,20 @@ _REQUIRED_FILES = (
     "stage_image.py",
     "check_definition.py",
     "README.md",
-    "config/package-lists/beerus.list.chroot",
+    "config/package-lists/fenrir.list.chroot",
     "config/includes.chroot/etc/hostname",
-    "config/includes.chroot/etc/sysctl.d/99-beerus.conf",
-    "config/includes.chroot/etc/systemd/system/beerus-live.service",
-    "config/includes.chroot/usr/local/bin/beerus-live",
-    "config/includes.chroot/usr/local/bin/beerus-ui",
-    "config/hooks/live/0900-beerus.hook.chroot",
+    "config/includes.chroot/etc/sysctl.d/99-fenrir.conf",
+    "config/includes.chroot/etc/systemd/system/fenrir-live.service",
+    "config/includes.chroot/usr/local/bin/fenrir-live",
+    "config/includes.chroot/usr/local/bin/fenrir-ui",
+    "config/hooks/live/0900-fenrir.hook.chroot",
 )
 
 _WANTS_LINK = (
     "config/includes.chroot/etc/systemd/system/"
-    "multi-user.target.wants/beerus-live.service"
+    "multi-user.target.wants/fenrir-live.service"
 )
-_WANTS_TARGET = "../beerus-live.service"
+_WANTS_TARGET = "../fenrir-live.service"
 
 _REQUIRED_PACKAGES = (
     "python3",
@@ -109,7 +109,7 @@ _REQUIRED_SERVICE_DIRECTIVES = {
         ("Conflicts", "getty@tty1.service"),
     ),
     "Service": (
-        ("ExecStart", "/usr/local/bin/beerus-live"),
+        ("ExecStart", "/usr/local/bin/fenrir-live"),
         ("User", "root"),
         ("StandardInput", "tty"),
         ("StandardOutput", "tty"),
@@ -125,7 +125,7 @@ _REQUIRED_SERVICE_DIRECTIVES = {
 # staged copies and build output, not definition content, and
 # the content scans below skip them.
 _STAGED_PREFIX = ("config", "includes.chroot", "opt")
-_STAGED_MARKER = "config/includes.chroot/etc/beerus/live-image.json"
+_STAGED_MARKER = "config/includes.chroot/etc/fenrir/live-image.json"
 
 # The one colour the brand forbids — spelled in pieces so this
 # checker does not flag its own source when it scans the tree.
@@ -1615,8 +1615,8 @@ def _path_components(value: str) -> list[str]:
     Shell expansions (``${PYTHONPATH:+:$PYTHONPATH}`` and
     friends) are removed first: what remains is the literal
     directories the value puts on the list, so a component must
-    match exactly — ``/opt/beerus_evil`` and ``/tmp/opt/beerus``
-    are not ``/opt/beerus``.
+    match exactly — ``/opt/fenrir_evil`` and ``/tmp/opt/fenrir``
+    are not ``/opt/fenrir``.
     """
     value = re.sub(r"\$\{[^}]*\}", "", value)
     value = re.sub(r"\$[A-Za-z_][A-Za-z0-9_]*", "", value)
@@ -2278,14 +2278,14 @@ def _hook_file_proven(segments: list[_Segment], path: str) -> bool:
 # ------------------------------------------------------------------
 # The graphical-first launcher (Phase 4)
 #
-# beerus-live tries the graphical session first and falls back
+# fenrir-live tries the graphical session first and falls back
 # to the text form when it cannot start. That design has four
 # load-bearing facts, and they are checked the way the shell
 # runs them — from the analysed command segments, in program
 # order — never as substrings a comment or an echo could
 # satisfy:
 #
-# 1. a startx run whose client is /usr/local/bin/beerus-ui,
+# 1. a startx run whose client is /usr/local/bin/fenrir-ui,
 #    run in the foreground — a backgrounded or pipelined
 #    startx reports its launch result, never the session's
 #    own exit code;
@@ -2314,9 +2314,9 @@ def _hook_file_proven(segments: list[_Segment], path: str) -> bool:
 
 _STATUS_CAPTURE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=\$\?$")
 
-_GUI_CLIENT = "/usr/local/bin/beerus-ui"
+_GUI_CLIENT = "/usr/local/bin/fenrir-ui"
 
-# The two notice lines beerus-live prints before it falls back
+# The two notice lines fenrir-live prints before it falls back
 # to the text session — exact wording, in this order. They are
 # a designed honesty element: the operator is told, in plain
 # words, that the graphical session could not start and what
@@ -2324,7 +2324,7 @@ _GUI_CLIENT = "/usr/local/bin/beerus-ui"
 # graphical session, leaves the fallback silent or lying.
 _NOTICE_LINES = (
     "The graphical session could not start on this machine.",
-    "Beerus is continuing in its text console — the same "
+    "Fenrir is continuing in its text console — the same "
     "confirmation steps, the same engine, the same job documents.",
 )
 
@@ -2332,7 +2332,7 @@ _NOTICE_LINES = (
 def _launcher_grammar_problems(text: str, name: str) -> list[str]:
     """Problems with a start script's grammar.
 
-    ``beerus-live`` and ``beerus-ui`` are short, fixed-form,
+    ``fenrir-live`` and ``fenrir-ui`` are short, fixed-form,
     Sentinel-owned scripts, and the checks below model them
     exactly — so any construct the model cannot prove is
     refused outright, never silently skipped: function
@@ -2614,19 +2614,19 @@ def _fold_condition(parts: list, variable: str):
 
 
 def _is_fallback_exec(segment: _Segment) -> bool:
-    """True for the text form's exec: exec python3 -m beerus."""
+    """True for the text form's exec: exec python3 -m fenrir."""
     return (
         segment.kind == "command"
         and len(segment.tokens) >= 4
         and _basename(segment.tokens[0]) == "exec"
         and _basename(segment.tokens[1]) == "python3"
         and segment.tokens[2] == "-m"
-        and segment.tokens[3] == "beerus"
+        and segment.tokens[3] == "fenrir"
     )
 
 
 def _launcher_walk(segs: list[_Segment], variable: str, capture_pos: int):
-    """Walk beerus-live's top-level segments tracking, for every
+    """Walk fenrir-live's top-level segments tracking, for every
     statement, the set of captured-status outcomes that can
     reach it — the path condition.
 
@@ -2949,7 +2949,7 @@ def _launcher_walk(segs: list[_Segment], variable: str, capture_pos: int):
 
 
 def _graphical_first_problems(segments: list[_Segment]) -> list[str]:
-    """Problems with beerus-live's graphical-first design.
+    """Problems with fenrir-live's graphical-first design.
 
     Judged on path conditions (see ``_launcher_walk``): the
     status capture must be the very next statement after the
@@ -2980,8 +2980,8 @@ def _graphical_first_problems(segments: list[_Segment]) -> list[str]:
             break
     if startx_pos is None or startx_segment is None:
         problems.append(
-            "beerus-live never tries the graphical session: no "
-            "startx run of /usr/local/bin/beerus-ui stands before "
+            "fenrir-live never tries the graphical session: no "
+            "startx run of /usr/local/bin/fenrir-ui stands before "
             "the text fallback."
         )
         return problems
@@ -2995,12 +2995,12 @@ def _graphical_first_problems(segments: list[_Segment]) -> list[str]:
     )
     if client != _GUI_CLIENT:
         problems.append(
-            "beerus-live's startx run does not start "
-            "/usr/local/bin/beerus-ui as its client."
+            "fenrir-live's startx run does not start "
+            "/usr/local/bin/fenrir-ui as its client."
         )
     if startx_segment.sep_after == "||":
         problems.append(
-            "beerus-live swallows the graphical session's exit "
+            "fenrir-live swallows the graphical session's exit "
             "status (|| after startx) — a designed refusal from "
             "the graphical session would be lost, and the text "
             "fallback would start as if nothing had been decided."
@@ -3012,7 +3012,7 @@ def _graphical_first_problems(segments: list[_Segment]) -> list[str]:
         or _effective_tail(segs, startx_pos) in ("&", "|")
     ):
         problems.append(
-            "beerus-live runs startx in the background or in a "
+            "fenrir-live runs startx in the background or in a "
             "pipeline (& or | after startx) — the status captured "
             "after it would be the launch result, not the "
             "graphical session's own exit code, so a graphical "
@@ -3047,7 +3047,7 @@ def _graphical_first_problems(segments: list[_Segment]) -> list[str]:
     ]
     if variable is None or capture_pos is None:
         problems.append(
-            "beerus-live does not capture the graphical session's "
+            "fenrir-live does not capture the graphical session's "
             "exit status (a variable set from $? after startx), "
             "so no outcome of the graphical session can be "
             "honored — every result would fall through to the "
@@ -3055,8 +3055,8 @@ def _graphical_first_problems(segments: list[_Segment]) -> list[str]:
         )
         if not raw_fallbacks:
             problems.append(
-                "beerus-live has no text fallback after the graphical "
-                "attempt (exec python3 -m beerus) — a machine whose "
+                "fenrir-live has no text fallback after the graphical "
+                "attempt (exec python3 -m fenrir) — a machine whose "
                 "graphical session cannot start would get nothing."
             )
         return problems
@@ -3067,7 +3067,7 @@ def _graphical_first_problems(segments: list[_Segment]) -> list[str]:
         or capture_segment.assignments != [f"{variable}=$?"]
     ):
         problems.append(
-            "beerus-live does not capture the graphical session's "
+            "fenrir-live does not capture the graphical session's "
             "exit status immediately after startx: the assignment "
             "from $? must be the very next statement after the "
             "startx run, with nothing in between and nothing "
@@ -3091,7 +3091,7 @@ def _graphical_first_problems(segments: list[_Segment]) -> list[str]:
                     assignments_to_variable += 1
     if assignments_to_variable != 1:
         problems.append(
-            "beerus-live assigns its captured status variable "
+            "fenrir-live assigns its captured status variable "
             "more than once — it must be assigned exactly once, "
             "from $? immediately after startx; a second "
             "assignment would replace the graphical session's "
@@ -3106,15 +3106,15 @@ def _graphical_first_problems(segments: list[_Segment]) -> list[str]:
             for recorded, sset, eligible, _narrowed in walk["exits"]
         ):
             problems.append(
-                f"beerus-live does not exit {code} when the "
+                f"fenrir-live does not exit {code} when the "
                 f"graphical session exits {code}: that outcome "
                 "must be bound to the captured status, not "
                 "left to fall through."
             )
     if not raw_fallbacks:
         problems.append(
-            "beerus-live has no text fallback after the graphical "
-            "attempt (exec python3 -m beerus) — a machine whose "
+            "fenrir-live has no text fallback after the graphical "
+            "attempt (exec python3 -m fenrir) — a machine whose "
             "graphical session cannot start would get nothing."
         )
         return problems
@@ -3126,7 +3126,7 @@ def _graphical_first_problems(segments: list[_Segment]) -> list[str]:
     anchor = credited[0] if credited else raw_fallbacks[-1]
     if not credited:
         problems.append(
-            "beerus-live does not reach the exec that starts "
+            "fenrir-live does not reach the exec that starts "
             "its text form on exactly the graphical outcomes "
             "that need it: the exec must stand after both "
             "honored exits, on the path every other outcome "
@@ -3139,7 +3139,7 @@ def _graphical_first_problems(segments: list[_Segment]) -> list[str]:
         for segment in segs[anchor + 1 :]
     ):
         problems.append(
-            "beerus-live runs further statements after its "
+            "fenrir-live runs further statements after its "
             "text fallback exec — the exec must remain the "
             "final command, so its exit code is the service's "
             "exit code."
@@ -3157,7 +3157,7 @@ def _graphical_first_problems(segments: list[_Segment]) -> list[str]:
             notices_ok = True
     if not notices_ok:
         problems.append(
-            "beerus-live does not print its two designed "
+            "fenrir-live does not print its two designed "
             "notice lines, in order, before the text fallback "
             "exec — the operator would not be told plainly "
             "that the graphical session could not start and "
@@ -3656,11 +3656,11 @@ def check(image_dir: Path) -> list[str]:
         ]
         sys.path.insert(0, str(repo_root))
         try:
-            from beerus.bootmedium import LIVE_VOLUME_LABEL
+            from fenrir.bootmedium import LIVE_VOLUME_LABEL
         except Exception:
             problems.append(
                 "Could not read the protected volume label from "
-                "beerus.bootmedium in this checkout — the label "
+                "fenrir.bootmedium in this checkout — the label "
                 "agreement check cannot run."
             )
             LIVE_VOLUME_LABEL = None
@@ -3707,7 +3707,7 @@ def check(image_dir: Path) -> list[str]:
             ):
                 problems.append(
                     "build.sh's lb config does not set the image "
-                    "volume label to the label beerus.bootmedium "
+                    "volume label to the label fenrir.bootmedium "
                     f"protects ({LIVE_VOLUME_LABEL}). The "
                     "image-level boot protection depends on the "
                     "two agreeing."
@@ -3792,7 +3792,7 @@ def check(image_dir: Path) -> list[str]:
         if not _is_executable(build_sh):
             problems.append("build.sh is not executable.")
 
-    package_list = image_dir / "config/package-lists/beerus.list.chroot"
+    package_list = image_dir / "config/package-lists/fenrir.list.chroot"
     if package_list.is_file():
         listed = set(_code_lines(package_list.read_text(encoding="utf-8")))
         for package in _REQUIRED_PACKAGES:
@@ -3812,14 +3812,14 @@ def check(image_dir: Path) -> list[str]:
 
     service = (
         image_dir
-        / "config/includes.chroot/etc/systemd/system/beerus-live.service"
+        / "config/includes.chroot/etc/systemd/system/fenrir-live.service"
     )
     if service.is_file():
         sections = _parse_unit(service.read_text(encoding="utf-8"))
         for section, directives in _REQUIRED_SERVICE_DIRECTIVES.items():
             if section not in sections:
                 problems.append(
-                    f"beerus-live.service is missing its [{section}] "
+                    f"fenrir-live.service is missing its [{section}] "
                     "section."
                 )
                 continue
@@ -3838,14 +3838,14 @@ def check(image_dir: Path) -> list[str]:
                             entries.append(entry)
                     if len(entries) != 1:
                         problems.append(
-                            "beerus-live.service's [Service] section "
+                            "fenrir-live.service's [Service] section "
                             "does not carry exactly one ExecStart — "
                             "systemd refuses a service with more "
                             "than one."
                         )
                     elif entries[0] != value:
                         problems.append(
-                            "beerus-live.service's [Service] section "
+                            "fenrir-live.service's [Service] section "
                             f"does not carry the directive "
                             f"ExecStart={value}."
                         )
@@ -3859,7 +3859,7 @@ def check(image_dir: Path) -> list[str]:
                     ]
                 if value not in effective:
                     problems.append(
-                        f"beerus-live.service's [{section}] section "
+                        f"fenrir-live.service's [{section}] section "
                         f"does not carry the directive {key}={value}."
                     )
 
@@ -3867,13 +3867,13 @@ def check(image_dir: Path) -> list[str]:
         image_dir / "config/includes.chroot/etc/hostname"
     )
     if hostname_file.is_file():
-        # The boot parameters name the host beerus-key; the
+        # The boot parameters name the host fenrir-key; the
         # file in the image must agree (round-22 scope note:
         # presence alone was checked, content was not).
         hostname = hostname_file.read_text(encoding="utf-8").strip()
-        if hostname != "beerus-key":
+        if hostname != "fenrir-key":
             problems.append(
-                "The image hostname file does not say beerus-key "
+                "The image hostname file does not say fenrir-key "
                 "— it must agree with the boot parameters."
             )
 
@@ -3900,12 +3900,12 @@ def check(image_dir: Path) -> list[str]:
                 "— the image would be built without the package."
             )
 
-    launcher = image_dir / "config/includes.chroot/usr/local/bin/beerus-live"
+    launcher = image_dir / "config/includes.chroot/usr/local/bin/fenrir-live"
     if launcher.is_file():
         launcher_text = launcher.read_text(encoding="utf-8")
         segments = _command_segments(launcher_text)
         problems.extend(
-            _launcher_grammar_problems(launcher_text, "beerus-live")
+            _launcher_grammar_problems(launcher_text, "fenrir-live")
         )
         # The launcher is judged the way the shell runs it: its
         # own statements, in order, in its own scope. Only plain
@@ -4100,7 +4100,7 @@ def check(image_dir: Path) -> list[str]:
                 and len(segment.tokens) >= 4
                 and _basename(segment.tokens[1]) == "python3"
                 and segment.tokens[2] == "-m"
-                and segment.tokens[3] == "beerus"
+                and segment.tokens[3] == "fenrir"
             ):
                 # The exec resolves python3 through PATH, in
                 # the working directory systemd gives it —
@@ -4123,10 +4123,10 @@ def check(image_dir: Path) -> list[str]:
                 break
         if exec_broken:
             exec_found = False
-        if value is None or "/opt/beerus" not in _path_components(value):
+        if value is None or "/opt/fenrir" not in _path_components(value):
             problems.append(
                 "The console launcher does not put the staged "
-                "package (/opt/beerus) on PYTHONPATH."
+                "package (/opt/fenrir) on PYTHONPATH."
             )
         elif not exported:
             problems.append(
@@ -4137,7 +4137,7 @@ def check(image_dir: Path) -> list[str]:
         if not exec_found:
             problems.append(
                 "The console launcher does not start the boot "
-                "console (python3 -m beerus)."
+                "console (python3 -m fenrir)."
             )
         if not _is_executable(launcher):
             problems.append("The console launcher is not executable.")
@@ -4149,13 +4149,13 @@ def check(image_dir: Path) -> list[str]:
         problems.extend(_graphical_first_problems(segments))
 
     ui_client = (
-        image_dir / "config/includes.chroot/usr/local/bin/beerus-ui"
+        image_dir / "config/includes.chroot/usr/local/bin/fenrir-ui"
     )
     if ui_client.is_file():
         ui_text = ui_client.read_text(encoding="utf-8")
         ui_segments = _command_segments(ui_text)
         problems.extend(
-            _launcher_grammar_problems(ui_text, "beerus-ui")
+            _launcher_grammar_problems(ui_text, "fenrir-ui")
         )
 
         def _is_bootui_exec(segment: _Segment) -> bool:
@@ -4165,7 +4165,7 @@ def check(image_dir: Path) -> list[str]:
                 and _basename(segment.tokens[0]) == "exec"
                 and _basename(segment.tokens[1]) == "python3"
                 and segment.tokens[2] == "-m"
-                and segment.tokens[3] == "beerus.bootui"
+                and segment.tokens[3] == "fenrir.bootui"
             )
 
         if not any(
@@ -4175,11 +4175,11 @@ def check(image_dir: Path) -> list[str]:
             for segment in ui_segments
         ):
             problems.append(
-                "beerus-ui does not start the boot UI "
-                "(python3 -m beerus.bootui)."
+                "fenrir-ui does not start the boot UI "
+                "(python3 -m fenrir.bootui)."
             )
         # The client must put the staged package on its Python
-        # path and export it, exactly as beerus-live does for
+        # path and export it, exactly as fenrir-live does for
         # the text session: without it the graphical session
         # cannot import the staged package and can never start.
         # Judged on the state in force at the boot UI exec —
@@ -4216,18 +4216,18 @@ def check(image_dir: Path) -> list[str]:
                 and "PYTHONPATH" in segment.tokens[1:]
             ):
                 ui_value = None
-        if ui_value is None or "/opt/beerus" not in _path_components(
+        if ui_value is None or "/opt/fenrir" not in _path_components(
             ui_value
         ):
             problems.append(
-                "beerus-ui does not put the staged package "
-                "(/opt/beerus) on its Python path — the "
+                "fenrir-ui does not put the staged package "
+                "(/opt/fenrir) on its Python path — the "
                 "graphical session would not find the staged "
                 "package and could never start."
             )
         elif not ui_exported:
             problems.append(
-                "beerus-ui sets its Python path but never "
+                "fenrir-ui sets its Python path but never "
                 "exports it — the graphical session would not "
                 "see the staged package."
             )
@@ -4246,7 +4246,7 @@ def check(image_dir: Path) -> list[str]:
             )
             if "$" in path_rest or "`" in path_rest:
                 problems.append(
-                    "beerus-ui sets its Python path from a value "
+                    "fenrir-ui sets its Python path from a value "
                     "that is not written out in full — a "
                     "substitution or another variable in that "
                     "value would run or expand while the path "
@@ -4275,15 +4275,15 @@ def check(image_dir: Path) -> list[str]:
         ]
         if len(effective) != 1 or not _is_bootui_exec(effective[0]):
             problems.append(
-                "beerus-ui must contain exactly one effective "
+                "fenrir-ui must contain exactly one effective "
                 "command — the boot UI exec — and nothing "
                 "before or after it; an extra command there "
                 "runs alongside the graphical session."
             )
         if not _is_executable(ui_client):
-            problems.append("beerus-ui is not executable.")
+            problems.append("fenrir-ui is not executable.")
 
-    hook = image_dir / "config/hooks/live/0900-beerus.hook.chroot"
+    hook = image_dir / "config/hooks/live/0900-fenrir.hook.chroot"
     if hook.is_file():
         segments = _command_segments(hook.read_text(encoding="utf-8"))
         commands = [
@@ -4309,10 +4309,10 @@ def check(image_dir: Path) -> list[str]:
         # unresolvable eval that could define one) before the
         # point of use — name-binding is part of the proof.
         live_index = _first_proven_index(
-            segments, "/opt/beerus/beerus/live.py"
+            segments, "/opt/fenrir/fenrir/live.py"
         )
         marker_index = _first_proven_index(
-            segments, "/etc/beerus/live-image.json"
+            segments, "/etc/fenrir/live-image.json"
         )
         mask_index = next(
             (
@@ -4370,7 +4370,7 @@ def check(image_dir: Path) -> list[str]:
                     f"must {why}."
                 )
         bootui_index = _first_proven_index(
-            segments, "/opt/beerus/beerus/bootui/app.py"
+            segments, "/opt/fenrir/fenrir/bootui/app.py"
         )
         if bootui_index is None or _shadowed_before(
             segments,
@@ -4379,7 +4379,7 @@ def check(image_dir: Path) -> list[str]:
         ):
             problems.append(
                 "The build does not prove the staged boot UI "
-                "(beerus/bootui/app.py) is in the image — the "
+                "(fenrir/bootui/app.py) is in the image — the "
                 "graphical session would have nothing to run."
             )
         hook_credit_indexes = [
