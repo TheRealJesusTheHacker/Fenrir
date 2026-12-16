@@ -1,0 +1,17 @@
+#!/bin/sh
+# fenrir-ui — the Fenrir graphical session's client.
+#
+# This is the program the X session runs: fenrir-live starts it
+# through startx when a graphical session is available (see
+# fenrir-live for the design). It is a client of the one arming
+# site, not an arming site of its own — the boot UI module asks
+# fenrir.live.build_live_engine for the session's engine, exactly
+# as the text console does, and shows that builder's refusal when
+# it refuses.
+#
+# The fenrir package is staged into the image at /opt/fenrir at
+# build time (image/stage_image.py, run by image/build.sh).
+# PYTHONPATH points there.
+PYTHONPATH="/opt/fenrir${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH
+exec python3 -m fenrir.bootui "$@"

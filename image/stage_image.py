@@ -1,19 +1,19 @@
-"""Stage the Beerus package and the image marker into the image tree.
+"""Stage the Fenrir package and the image marker into the image tree.
 
 Run by ``image/build.sh`` on the build machine, before the live
 image is assembled. Two things are staged, and both are part of
 how the finished key protects itself:
 
-1. **The beerus package**, copied from this repository into the
-   image's ``/opt/beerus`` — a fresh copy from source at every
+1. **The fenrir package**, copied from this repository into the
+   image's ``/opt/fenrir`` — a fresh copy from source at every
    build, never a leftover from a previous build (the staged
    tree is deleted and recreated).
 
-2. **The image marker**, ``/etc/beerus/live-image.json`` inside
+2. **The image marker**, ``/etc/fenrir/live-image.json`` inside
    the image, generated here from the package's own constants
-   (``beerus.bootmedium``): the volume label the image is built
-   with, the Beerus version, and where job documents live. The
-   running console (``beerus.live``) refuses to arm the
+   (``fenrir.bootmedium``): the volume label the image is built
+   with, the Fenrir version, and where job documents live. The
+   running console (``fenrir.live``) refuses to arm the
    real-drive executor unless this marker is present and valid,
    and inventory marks any disk carrying the label as a boot
    device — so the marker and the label must agree, and both come
@@ -35,10 +35,10 @@ from pathlib import Path
 
 # Files the running image must contain for the console to exist.
 _REQUIRED_PACKAGE_FILES = (
-    "beerus/live.py",
-    "beerus/bootmedium.py",
-    "beerus/bootui/__init__.py",
-    "beerus/bootui/app.py",
+    "fenrir/live.py",
+    "fenrir/bootmedium.py",
+    "fenrir/bootui/__init__.py",
+    "fenrir/bootui/app.py",
 )
 
 
@@ -77,8 +77,8 @@ def _literal_assignments(path: Path) -> dict:
 
 def _package_facts(repo_root: Path) -> dict:
     """Version + image constants, read from the package sources."""
-    init_facts = _literal_assignments(repo_root / "beerus" / "__init__.py")
-    medium_facts = _literal_assignments(repo_root / "beerus" / "bootmedium.py")
+    init_facts = _literal_assignments(repo_root / "fenrir" / "__init__.py")
+    medium_facts = _literal_assignments(repo_root / "fenrir" / "bootmedium.py")
     facts = {
         "version": init_facts.get("__version__"),
         "image": medium_facts.get("IMAGE_MARKER_FORMAT"),
@@ -90,7 +90,7 @@ def _package_facts(repo_root: Path) -> dict:
         raise StageError(
             "Could not read "
             + ", ".join(missing)
-            + " from the beerus package sources. The image was "
+            + " from the fenrir package sources. The image was "
             "not staged."
         )
     return facts
@@ -117,11 +117,11 @@ def stage(repo_root: Path, image_dir: Path, *, built: str | None = None) -> dict
     """
     repo_root = Path(repo_root)
     image_dir = Path(image_dir)
-    package_src = repo_root / "beerus"
+    package_src = repo_root / "fenrir"
     if not package_src.is_dir():
         raise StageError(
-            f"The beerus package was not found at {package_src}. "
-            "Run this from a full checkout of the Beerus repository."
+            f"The fenrir package was not found at {package_src}. "
+            "Run this from a full checkout of the Fenrir repository."
         )
     for relative in _REQUIRED_PACKAGE_FILES:
         if not (repo_root / relative).is_file():
@@ -151,13 +151,13 @@ def stage(repo_root: Path, image_dir: Path, *, built: str | None = None) -> dict
                 "staged."
             )
 
-    staged_package = includes / "opt" / "beerus"
+    staged_package = includes / "opt" / "fenrir"
     if staged_package.exists():
         shutil.rmtree(staged_package)
     staged_package.mkdir(parents=True)
     shutil.copytree(
         package_src,
-        staged_package / "beerus",
+        staged_package / "fenrir",
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
     )
     for relative in _REQUIRED_PACKAGE_FILES:
@@ -167,7 +167,7 @@ def stage(repo_root: Path, image_dir: Path, *, built: str | None = None) -> dict
                 "tree. The image was not staged."
             )
 
-    marker_path = includes / "etc" / "beerus" / "live-image.json"
+    marker_path = includes / "etc" / "fenrir" / "live-image.json"
     marker_path.parent.mkdir(parents=True, exist_ok=True)
     marker_path.write_text(
         json.dumps(marker, indent=2, sort_keys=True) + "\n",
@@ -186,7 +186,7 @@ def main(argv=None) -> int:
         print(f"stage_image: {exc}", file=sys.stderr)
         return 1
     print(
-        "Staged the beerus package "
+        "Staged the fenrir package "
         f"(version {marker['version']}) into the image tree."
     )
     print(
